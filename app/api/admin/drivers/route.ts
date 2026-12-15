@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHash } from 'crypto'
+import { createHash, randomBytes } from 'crypto'
 import { decryptText, encryptText, hashPassword } from '@/lib/admin-crypto'
 import { adminDb, fail, getSession, serverError, ONLINE_MS } from '@/lib/admin-server'
 
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
 
     if (!validName(b.firstName) || !validName(b.lastName)) return fail('Pehla aur aakhri naam likhein', 400)
     if (!validGender(b.gender)) return fail('Gender chunein', 400)
-    if (!validPassword(b.password)) return fail('Password kam az kam 8 characters ka ho', 400)
+    const generatedPassword = randomBytes(24).toString('base64url')
     const cc = typeof b.countryCode === 'string' ? b.countryCode.trim() : ''
     const phone = typeof b.phone === 'string' ? b.phone.replace(/\D/g, '') : ''
     if (!/^\+\d{1,4}$/.test(cc) || phone.length < 6 || phone.length > 15) return fail('Phone number theek nahi', 400)
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
       first_name: b.firstName.trim(), last_name: b.lastName.trim(), gender: b.gender,
       country_code: cc, phone,
       username: full, // phone is now the sign-in ID
-      password_hash: hashPassword(b.password), password_enc: encryptText(b.password),
+      password_hash: hashPassword(generatedPassword), password_enc: encryptText(generatedPassword),
       selfie_url: b.selfieUrl || null, id_front_url: b.idFrontUrl || null, id_back_url: b.idBackUrl || null,
       lic_front_url: b.licFrontUrl || null, lic_back_url: b.licBackUrl || null,
       car_front_url: b.carFrontUrl || null, car_back_url: b.carBackUrl || null,

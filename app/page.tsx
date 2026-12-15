@@ -14,18 +14,15 @@ const place=(a:any)=>[a?.city,a?.region,a?.country].filter(Boolean).join(', ')||
 const genderLabel=(g?:string)=>g==='male'?'Male':g==='female'?'Female':'Other'
 const YEARS=Array.from({length:26},(_,i)=>String(2026-i))
 const devIcon=(t?:string)=>t==='Mobile'?'📱':t==='Tablet'?'📲':'💻'
-const compress=(file:File):Promise<string>=>new Promise((resolve,reject)=>{
- const img=new Image(); const r=new FileReader()
- r.onerror=()=>reject(new Error('read failed'))
- r.onload=()=>{img.onerror=()=>reject(new Error('image failed')); img.onload=()=>{
-  const max=1280; let w=img.width,h=img.height
-  if(w>max||h>max){const r2=Math.min(max/w,max/h); w=Math.round(w*r2); h=Math.round(h*r2)}
-  const c=document.createElement('canvas'); c.width=w; c.height=h
-  const ctx=c.getContext('2d'); if(!ctx){reject(new Error('canvas failed')); return}
-  ctx.drawImage(img,0,0,w,h); resolve(c.toDataURL('image/jpeg',0.82))
- }; img.src=r.result as string}
- r.readAsDataURL(file)
-})
+const compress=async(file:File):Promise<Blob>=>{
+ const source=await createImageBitmap(file)
+ const max=1600; let w=source.width,h=source.height
+ if(w>max||h>max){const scale=Math.min(max/w,max/h); w=Math.round(w*scale); h=Math.round(h*scale)}
+ const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h
+ const ctx=canvas.getContext('2d'); if(!ctx){source.close(); throw new Error('Image processing unavailable')}
+ ctx.drawImage(source,0,0,w,h); source.close()
+ return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Tasveer process nahi ho saki')),'image/jpeg',0.82))
+}
 const coords=(s:any)=>s?.gps_lat!=null&&s?.gps_lon!=null?{lat:s.gps_lat as number,lon:s.gps_lon as number,gps:true}:s?.ip_lat!=null&&s?.ip_lon!=null?{lat:s.ip_lat as number,lon:s.ip_lon as number,gps:false}:null
 
 export default function Page(){
@@ -183,24 +180,22 @@ useEffect(()=>{
 },[isLogin,role])
 const loadDrivers=async()=>{const p=new URLSearchParams(); if(drvSearch.trim()) p.set('search',drvSearch.trim()); if(drvFilter!=='all') p.set('status',drvFilter); const r=await api('/api/admin/drivers?'+p.toString()); if(r.ok) setDrivers(r.data.drivers||[])}
 useEffect(()=>{if(isLogin&&tab==='drivers'){const t=setTimeout(loadDrivers,250); return()=>clearTimeout(t)}},[isLogin,tab,drvSearch,drvFilter])
-const uploadImg=async(dataUrl:string,folder:string)=>{const blob=await (await fetch(dataUrl)).blob(); const form=new FormData(); form.append('file',blob,'image.jpg'); form.append('folder',folder); const r=await fetch('/api/admin/upload',{method:'POST',body:form}); const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Upload fail'); return d.path as string}
+const uploadImg=async(blob:Blob,folder:string)=>{const form=new FormData(); form.append('file',blob,'image.jpg'); form.append('folder',folder); const r=await fetch('/api/admin/upload',{method:'POST',body:form}); const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Upload fail'); return d.path as string}
 const [imgBusy,setImgBusy]=useState<Record<string,boolean>>({})
 const [imgUploadingPreview,setImgUploadingPreview]=useState<Record<string,string>>({})
 const [imgErr,setImgErr]=useState<Record<string,string>>({})
 const pickImage=(field:string,folder:string)=>async(e:any)=>{
  const file=e.target.files?.[0]; if(!file) return
  const previewUrl=URL.createObjectURL(file)
- const previousPreview=imgUploadingPreview[field]
- if(previousPreview?.startsWith('blob:')) URL.revokeObjectURL(previousPreview)
- setImgUploadingPreview(p=>({...p,[field]:previewUrl}))
- setImgErr(p=>({...p,[field]:''})); setImgBusy(p=>({...p,[field]:true}))
+ setImgUploadingPreview(p=>({...p,[field]:previewUrl})); setImgErr(p=>({...p,[field]:''})); setImgBusy(p=>({...p,[field]:true}))
  try{
-  const dataUrl=await compress(file)
-  const path=await uploadImg(dataUrl,folder)
-  setDrvForm((f:any)=>({...f,[field]:path})); setDrvPreview(p=>({...p,[path]:dataUrl}))
+  const blob=await compress(file)
+  const path=await uploadImg(blob,folder)
+  const savedPreview=URL.createObjectURL(blob)
+  setDrvForm((f:any)=>({...f,[field]:path})); setDrvPreview(p=>({...p,[path]:savedPreview}))
   setImgUploadingPreview(p=>({...p,[field]:''})); URL.revokeObjectURL(previewUrl)
- }catch(err:any){const msg=err?.message||'Tasveer upload nahi hui, dobara koshish karein'; setImgErr(p=>({...p,[field]:msg})); setDrvErr(msg)}
- setImgBusy(p=>({...p,[field]:false})); e.target.value=''
+ }catch(err:any){const msg=err?.message||'Tasveer upload nahi hui, dobara koshish karein'; setImgErr(p=>({...p,[field]:msg})); setDrvErr(msg); setImgUploadingPreview(p=>({...p,[field]:''})); URL.revokeObjectURL(previewUrl)}
+ finally{setImgBusy(p=>({...p,[field]:false})); e.target.value=''}
 }
 const fetchingMedia=useRef<Set<string>>(new Set())
 const imgSrc=(path:string)=>{
@@ -216,11 +211,11 @@ const emptyDrvForm=()=>({firstName:'',lastName:'',gender:'male',countryCode:'+92
  selfieUrl:'',idFrontUrl:'',idBackUrl:'',licFrontUrl:'',licBackUrl:'',carFrontUrl:'',carBackUrl:'',carLeftUrl:'',carRightUrl:'',
  carCompany:CAR_COMPANIES[0],carName:CAR_DATA[CAR_COMPANIES[0]][0],carModel:''})
 const openDriverWizard=()=>{setDrvForm(emptyDrvForm()); setDrvEditId(''); setDrvStep(1); setDrvErr(''); setDrvOtp(''); setDrvDevOtp(''); setDrvDone(false); setDrvWiz(true)}
-const drvStep1Ok=()=>drvForm.firstName.trim()&&drvForm.lastName.trim()&&drvForm.password.length>=8
+const drvStep1Ok=()=>drvForm.firstName.trim()&&drvForm.lastName.trim()
 const drvStep2Ok=()=>['selfieUrl','idFrontUrl','idBackUrl','licFrontUrl','licBackUrl','carFrontUrl','carBackUrl','carLeftUrl','carRightUrl'].every(k=>!!(drvForm as any)[k])
 const sendDriverOtp=async()=>{
  setDrvErr('')
- if(!drvStep1Ok()){setDrvErr('Pehla/aakhri naam aur password (kam az kam 8 characters) theek bharein'); return}
+ if(!drvStep1Ok()){setDrvErr('Pehla aur aakhri naam likhein'); return}
  if(!drvForm.carModel.trim()){setDrvErr('Car ka Model Year likhein ya chunein'); return}
  if(drvForm.phone.replace(/\D/g,'').length<6){setDrvErr('Phone number likhein'); return}
  setDrvBusy(true)
@@ -234,7 +229,7 @@ const submitDriver=async()=>{
  setDrvErr(''); setDrvBusy(true)
  const r=await api('/api/admin/drivers','POST',{
   firstName:drvForm.firstName,lastName:drvForm.lastName,gender:drvForm.gender,
-  countryCode:drvForm.countryCode,phone:drvForm.phone,password:drvForm.password,
+  countryCode:drvForm.countryCode,phone:drvForm.phone,
   selfieUrl:drvForm.selfieUrl,idFrontUrl:drvForm.idFrontUrl,idBackUrl:drvForm.idBackUrl,
   licFrontUrl:drvForm.licFrontUrl,licBackUrl:drvForm.licBackUrl,
   carFrontUrl:drvForm.carFrontUrl,carBackUrl:drvForm.carBackUrl,carLeftUrl:drvForm.carLeftUrl,carRightUrl:drvForm.carRightUrl,
@@ -277,7 +272,7 @@ const ImgBox=({label,field,folder}:{label:string,field:string,folder:string})=>{
    {(path||imgUploadingPreview[field])?<img src={path?imgSrc(path):imgUploadingPreview[field]} className="w-full h-full object-cover"/>:!busy&&<span className="text-white/50 text-xs text-center px-2">{err?'⚠️ Dobara koshish karein':'+ Tasveer lagayen'}</span>}
    {busy&&<div className="absolute inset-0 bg-black/50 flex flex-col gap-2 items-center justify-center"><span className="text-[10px] font-semibold text-white">Upload ho rahi hai...</span><div className="w-3/4 h-1.5 bg-white/20 rounded-full overflow-hidden"><div className="h-full w-1/3 bg-green-400 rounded-full upload-sweep"></div></div></div>}
    {!busy&&path&&<div className="absolute bottom-0 left-0 right-0 bg-green-500/90 text-white text-[10px] font-bold text-center py-0.5">✓ Complete</div>}
-   <input type="file" accept="image/*" onChange={pickImage(field,folder)} disabled={busy} className="absolute inset-0 opacity-0 cursor-pointer"/>
+   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickImage(field,folder)} disabled={busy} className="absolute inset-0 opacity-0 cursor-pointer"/>
   </div>
   {err&&<p className="text-[10px] text-red-300 mt-1">{err}</p>}
  </label>)
@@ -289,17 +284,15 @@ useEffect(()=>{if(isLogin&&tab==='passengers'){const t=setTimeout(loadPassengers
 const pickPsgImage=(field:string)=>async(e:any)=>{
  const file=e.target.files?.[0]; if(!file) return
  const previewUrl=URL.createObjectURL(file)
- const previousPreview=imgUploadingPreview[field]
- if(previousPreview?.startsWith('blob:')) URL.revokeObjectURL(previousPreview)
- setImgUploadingPreview(p=>({...p,[field]:previewUrl}))
- setImgErr(p=>({...p,[field]:''})); setImgBusy(p=>({...p,[field]:true}))
+ setImgUploadingPreview(p=>({...p,[field]:previewUrl})); setImgErr(p=>({...p,[field]:''})); setImgBusy(p=>({...p,[field]:true}))
  try{
-  const dataUrl=await compress(file)
-  const path=await uploadImg(dataUrl,'passengers')
-  setPsgForm((f:any)=>({...f,[field]:path})); setDrvPreview(p=>({...p,[path]:dataUrl}))
+  const blob=await compress(file)
+  const path=await uploadImg(blob,'passengers')
+  const savedPreview=URL.createObjectURL(blob)
+  setPsgForm((f:any)=>({...f,[field]:path})); setDrvPreview(p=>({...p,[path]:savedPreview}))
   setImgUploadingPreview(p=>({...p,[field]:''})); URL.revokeObjectURL(previewUrl)
- }catch(err:any){const msg=err?.message||'Tasveer upload nahi hui, dobara koshish karein'; setImgErr(p=>({...p,[field]:msg})); setPsgErr(msg)}
- setImgBusy(p=>({...p,[field]:false})); e.target.value=''
+ }catch(err:any){const msg=err?.message||'Tasveer upload nahi hui, dobara koshish karein'; setImgErr(p=>({...p,[field]:msg})); setPsgErr(msg); setImgUploadingPreview(p=>({...p,[field]:''})); URL.revokeObjectURL(previewUrl)}
+ finally{setImgBusy(p=>({...p,[field]:false})); e.target.value=''}
 }
 const openPsgWizard=()=>{setPsgForm(emptyPsgForm()); setPsgEditId(''); setPsgStep(1); setPsgErr(''); setPsgOtp(''); setPsgDevOtp(''); setPsgWiz(true)}
 const psgStep1Ok=()=>psgForm.firstName.trim()&&psgForm.lastName.trim()&&psgForm.password.length>=8&&psgForm.password===psgForm.confirm
@@ -355,7 +348,7 @@ const PsgImgBox=({label,field}:{label:string,field:string})=>{
    {(path||imgUploadingPreview[field])?<img src={path?imgSrc(path):imgUploadingPreview[field]} className="w-full h-full object-cover"/>:!busy&&<span className="text-white/50 text-xs text-center px-2">{err?'⚠️ Dobara koshish karein':'+ Tasveer lagayen'}</span>}
    {busy&&<div className="absolute inset-0 bg-black/50 flex flex-col gap-2 items-center justify-center"><span className="text-[10px] font-semibold text-white">Upload ho rahi hai...</span><div className="w-3/4 h-1.5 bg-white/20 rounded-full overflow-hidden"><div className="h-full w-1/3 bg-green-400 rounded-full upload-sweep"></div></div></div>}
    {!busy&&path&&<div className="absolute bottom-0 left-0 right-0 bg-green-500/90 text-white text-[10px] font-bold text-center py-0.5">✓ Complete</div>}
-   <input type="file" accept="image/*" onChange={pickPsgImage(field)} disabled={busy} className="absolute inset-0 opacity-0 cursor-pointer"/>
+   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickPsgImage(field)} disabled={busy} className="absolute inset-0 opacity-0 cursor-pointer"/>
   </div>
   {err&&<p className="text-[10px] text-red-300 mt-1">{err}</p>}
  </label>)
@@ -682,11 +675,8 @@ return(
      <label className="block"><span className="text-xs font-semibold text-white/80">First Name</span><input value={drvForm.firstName} onChange={e=>setDrvForm((f:any)=>({...f,firstName:e.target.value}))} className="w-full mt-1.5 bg-white/10 border border-white/30 rounded-full px-4 py-2.5 text-sm outline-none"/></label>
      <label className="block"><span className="text-xs font-semibold text-white/80">Last Name</span><input value={drvForm.lastName} onChange={e=>setDrvForm((f:any)=>({...f,lastName:e.target.value}))} className="w-full mt-1.5 bg-white/10 border border-white/30 rounded-full px-4 py-2.5 text-sm outline-none"/></label>
     </div>
-    <label className="block mt-3"><span className="text-xs font-semibold text-white/80">Gender</span><select value={drvForm.gender} onChange={e=>setDrvForm((f:any)=>({...f,gender:e.target.value}))} className="w-full mt-1.5 bg-white/10 border border-white/30 rounded-full px-4 py-2.5 text-sm outline-none"><option value="male" className="text-black">Male</option><option value="female" className="text-black">Female</option><option value="other" className="text-black">Other</option></select></label>
-    <div className="mt-3">
-     <label className="block"><span className="text-xs font-semibold text-white/80">Password</span><div className="flex items-center mt-1.5 bg-white/10 border border-white/30 rounded-full pl-5 pr-4 py-2.5"><input value={drvForm.password} onChange={e=>setDrvForm((f:any)=>({...f,password:e.target.value}))} type={showP?'text':'password'} className="flex-1 min-w-0 bg-transparent text-sm outline-none"/><button type="button" onClick={()=>setShowP(!showP)} className="ml-2 text-white/70"><EyeIcon open={showP}/></button></div></label>
-    </div>
-    <button onClick={()=>{if(!drvStep1Ok()){setDrvErr('Naam aur password (kam az kam 8 characters) theek bharein'); return} setDrvErr(''); setDrvStep(2)}} className="w-full mt-6 py-3 rounded-full text-sm font-bold bg-gradient-to-r from-blue-500 to-fuchsia-500">Agay Barhein</button>
+    <label className="block mt-3"><span className="text-xs font-semibold text-white/80">Gender</span><select value={drvForm.gender} onChange={e=>setDrvForm((f:any)=>({...f,gender:e.target.value}))} className="w-full mt-1.5 bg-white/10 border border-white/30 rounded-full px-4 py-2.5 text-sm outline-none"><option value="male" className="text-black">Male</option><option value="female" className="text-black">Female</option><option value="other" className="text-black">Other</option></select></label> 
+    <button onClick={()=>{if(!drvStep1Ok()){setDrvErr('Pehla aur aakhri naam likhein'); return} setDrvErr(''); setDrvStep(2)}} className="w-full mt-6 py-3 rounded-full text-sm font-bold bg-gradient-to-r from-blue-500 to-fuchsia-500">Agay Barhein</button>
    </>)}
    {drvStep===2&&(<>
     <p className="text-xs font-bold mt-5">Tasveerein</p>
