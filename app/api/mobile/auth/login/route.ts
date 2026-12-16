@@ -33,7 +33,8 @@ export async function POST(req: NextRequest) {
       .eq('phone', phone)
       .maybeSingle()
     if (error) throw error
-    if (!user || !verifyPassword(password, user.password_hash || DUMMY_HASH)) {\n      registerFail(lockKey)\n      return fail('Phone ya password ghalat hai', 401)\n    }\n    clearFails(lockKey)
+    if (!user || !verifyPassword(password, user.password_hash || DUMMY_HASH)) {
+      registerFail(lockKey)\n      return fail('Phone ya password ghalat hai', 401)\n    }\n    clearFails(lockKey)
 
     if (user.status === 'blocked') {
       if (user.blocked_until && new Date(user.blocked_until).getTime() <= Date.now()) {
