@@ -40,6 +40,8 @@ async function authenticatedUser(req: NextRequest) {
 }
 
 // POST multipart/form-data with field "file". Stores media privately under the caller's own account folder.
+export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+
 export async function POST(req: NextRequest) {
   try {
     const identity = await authenticatedUser(req)
