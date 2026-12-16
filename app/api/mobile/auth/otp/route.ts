@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 import { isLocked } from '@/lib/admin-crypto'
 
+import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
@@ -14,12 +16,12 @@ const hashCode = (code: string) => createHash('sha256').update(code).digest('hex
 const isDevelopmentOtpAllowed = () =>
   process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview'
 
-export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+export async function OPTIONS() { return mobileOptions() }
 
 export async function POST(req: NextRequest) {
   try {
     if (!isDevelopmentOtpAllowed()) {
-      return fail('OTP delivery abhi configure nahi. SMS ya WhatsApp provider connect karna hoga.', 503)
+      return mobileFail('OTP delivery abhi configure nahi. SMS ya WhatsApp provider connect karna hoga.', 503)
     }
 
     const body = await req.json().catch(() => ({}))
@@ -27,14 +29,14 @@ export async function POST(req: NextRequest) {
     const countryCode = typeof body.countryCode === 'string' ? body.countryCode.trim() : ''
     const phone = typeof body.phone === 'string' ? body.phone.replace(/\D/g, '') : ''
 
-    if (role !== 'driver' && role !== 'passenger') return fail('Account type theek nahi', 400)
+    if (role !== 'driver' && role !== 'passenger') return mobileFail('Account type theek nahi', 400)
     if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) {
-      return fail('Phone number theek nahi', 400)
+      return mobileFail('Phone number theek nahi', 400)
     }
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     const key = `mobile-otp:${ip}:${role}`
-    if (isLocked(key)) return fail('Bohat zyada koshishen. 15 minute baad dobara try karein', 429)
+    if (isLocked(key)) return mobileFail('Bohat zyada koshishen. 15 minute baad dobara try karein', 429)
 
     const table = role === 'driver' ? 'drivers' : 'passengers'
     const otpTable = role === 'driver' ? 'driver_otps' : 'passenger_otps'
@@ -55,7 +57,7 @@ export async function POST(req: NextRequest) {
     })
     if (insertError) throw insertError
 
-    return NextResponse.json({
+    return mobileJson({
       ok: true,
       devCode: code,
       flow,
@@ -64,6 +66,6 @@ export async function POST(req: NextRequest) {
       notice: 'Yeh sirf testing code hai; phone number ki real verification nahi.',
     })
   } catch (error) {
-    return serverError(error)
+    return mobileServerError(error)
   }
 }
