@@ -103,3 +103,38 @@ create index if not exists mobile_driver_locations_ride_idx on public.mobile_dri
 alter table public.mobile_driver_locations enable row level security;
 revoke all on public.mobile_driver_locations from anon, authenticated;
 grant all on public.mobile_driver_locations to service_role;
+
+
+-- Fair Deals registration prerequisites (safe to re-run).
+-- Includes the former lib/fair-deals-registration.sql migration so one setup
+-- script prepares the existing account tables and private document storage.
+alter table public.drivers
+  drop constraint if exists drivers_status_check;
+alter table public.drivers
+  add constraint drivers_status_check
+  check (status in ('pending', 'active', 'blocked'));
+
+alter table public.passengers
+  drop constraint if exists passengers_status_check;
+alter table public.passengers
+  add constraint passengers_status_check
+  check (status in ('pending', 'active', 'blocked'));
+
+alter table public.drivers
+  drop constraint if exists drivers_gender_check;
+alter table public.drivers
+  add constraint drivers_gender_check check (gender in ('male','female','other'));
+
+alter table public.passengers
+  drop constraint if exists passengers_gender_check;
+alter table public.passengers
+  add constraint passengers_gender_check check (gender in ('male','female','other'));
+
+alter table public.drivers
+  add column if not exists car_front_url text,
+  add column if not exists car_back_url text;
+
+-- The bucket must remain private; the server issues short-lived signed URLs.
+insert into storage.buckets (id, name, public)
+values ('driver-media', 'driver-media', false)
+on conflict (id) do update set public = false;
