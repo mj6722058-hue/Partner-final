@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 import { isLocked, registerFail } from '@/lib/admin-crypto'
@@ -7,6 +8,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const hashCode = (code: string) => createHash('sha256').update(code).digest('hex')
+
+export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,13 +48,36 @@ export async function POST(req: NextRequest) {
       return fail('OTP ghalat hai', 400)
     }
 
-    // This is only a pre-check for the UI. Account creation must verify the same OTP again
-    // and consume it server-side; clients must never trust this response as proof.
+    const accountTable = role === 'driver' ? 'drivers' : 'passengers'
+    const { data: account, error: accountError } = await adminDb().from(accountTable)
+      .select('id,list_no,first_name,last_name,country_code,phone,status,blocked_until,balance')
+      .eq('country_code', countryCode).eq('phone', phone).maybeSingle()
+    if (accountError) throw accountError
+
+    if (account) {
+      if (account.status === 'pending') return fail('Purana account Admin approval ka intezar kar raha hai', 403)
+      if (account.status === 'blocked') {
+        if (account.blocked_until && new Date(account.blocked_until).getTime() <= Date.now()) {
+          const { error: unblockError } = await adminDb().from(accountTable)
+            .update({ status: 'active', blocked_until: null }).eq('id', account.id)
+          if (unblockError) throw unblockError
+        } else return fail('Aap ka account Admin ne block kiya hua hai', 403)
+      }
+      await adminDb().from(table).delete().eq('phone', fullPhone)
+      const token = createMobileToken(account.id, role as MobileRole)
+      return NextResponse.json({
+        ok: true, verified: true, flow: 'login', token,
+        user: { id: account.id, listNo: account.list_no, firstName: account.first_name,
+          lastName: account.last_name, role, countryCode: account.country_code,
+          phone: account.phone, balance: role === 'driver' ? Number(account.balance || 0) : undefined },
+      })
+    }
+
+    // New account: registration API re-checks this OTP and consumes it after creating the account.
     return NextResponse.json({
-      ok: true,
-      verified: true,
+      ok: true, verified: true, flow: 'signup',
       expiresInSec: Math.max(0, Math.floor((new Date(data.expires_at).getTime() - Date.now()) / 1000)),
-      notice: 'OTP code sahi hai. Registration submit karte waqt server dobara verify karega.',
+      notice: 'OTP code sahi hai. Registration complete kar sakte hain.',
     })
   } catch (error) {
     return serverError(error)
