@@ -23,7 +23,13 @@ export async function GET(req: NextRequest) {
     if (error) throw error
     if (!user) return mobileFail('Account nahi mila', 401)
 
-    if (user.status === 'pending') return mobileFail('Aap ki registration Admin approval ka intezar kar rahi hai', 403)
+    // Admin approval is not required. Activate legacy pending accounts on their next valid session check.
+    if (user.status === 'pending') {
+      const { error: activateError } = await adminDb().from(table)
+        .update({ status: 'active', blocked_until: null }).eq('id', identity.sub)
+      if (activateError) throw activateError
+      user.status = 'active'
+    }
 
     if (user.status === 'blocked') {
       if (user.blocked_until && new Date(user.blocked_until).getTime() <= Date.now()) {
