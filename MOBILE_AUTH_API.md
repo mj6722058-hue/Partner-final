@@ -136,3 +136,13 @@ All endpoints below require the signed mobile Bearer token:
 - `GET /api/admin/rides`: Admin-session-only list of mobile rides, optionally filtered by status.
 
 Ride acceptance is performed by a single conditional database update, so two drivers cannot claim the same requested ride. The driver feed filters requests against the registered vehicle category. Ride booking, assignment, status progression, Admin listing and live polling are implemented; real-time GPS streaming, payment settlement/commission posting and production OTP delivery remain separate work.
+
+
+## Live driver GPS
+
+Run `lib/fair-deals-gps.sql` once in Supabase SQL Editor after the main mobile setup migration. It creates the private `mobile_driver_locations` table.
+
+- `POST /api/mobile/location` — driver sends coordinates only for a ride assigned to that driver while its status is accepted, arrived, or started.
+- `GET /api/mobile/location?rideId=...` — only the passenger who booked that ride can retrieve the driver's latest location. Data older than 60 seconds is treated as unavailable.
+- The Fair Deals driver page requests browser location permission only while an active assigned ride exists. The passenger page refreshes the marker while following the ride.
+- The location row is deleted when the driver completes the ride. GPS is not collected for idle drivers and this browser-based tracking requires the driver app to remain open and location permission to remain enabled.
