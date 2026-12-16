@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { isLocked, registerFail } from '@/lib/admin-crypto'
+import { clearFails, isLocked, registerFail } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
 
@@ -65,7 +65,10 @@ export async function POST(req: NextRequest) {
           if (unblockError) throw unblockError
         } else return mobileFail('Aap ka account Admin ne block kiya hua hai', 403)
       }
-      await adminDb().from(table).delete().eq('phone', fullPhone)
+      const { error: consumeError } = await adminDb().from(table)
+        .update({ attempts: 5 }).eq('id', data.id)
+      if (consumeError) throw consumeError
+      clearFails(key)
       const token = createMobileToken(account.id, role as MobileRole)
       return mobileJson({
         ok: true, verified: true, flow: 'login', token,
@@ -76,6 +79,7 @@ export async function POST(req: NextRequest) {
     }
 
     // New account: registration API re-checks this OTP and consumes it after creating the account.
+    clearFails(key)
     return mobileJson({
       ok: true, verified: true, flow: 'signup',
       expiresInSec: Math.max(0, Math.floor((new Date(data.expires_at).getTime() - Date.now()) / 1000)),
