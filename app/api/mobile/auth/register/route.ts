@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { encryptText, hashPassword } from '@/lib/admin-crypto'
-import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
@@ -180,7 +179,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       user: { id: userId, listNo, firstName, lastName, role, countryCode, phone },
       listNo,
-      status: 'active',
+      status: 'pending',
       message: 'Registration submit ho gayi hai. Admin approval ke baad account active hoga.',
     })
   } catch (error) {
