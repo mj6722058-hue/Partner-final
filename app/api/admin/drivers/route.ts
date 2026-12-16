@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
     const status = req.nextUrl.searchParams.get('status') // 'active' | 'blocked' | null
     let q = adminDb().from('drivers').select(COLS).order('list_no', { ascending: true })
-    if (status === 'active' || status === 'blocked') q = q.eq('status', status)
+    if (status === 'active' || status === 'blocked' || status === 'pending') q = q.eq('status', status)
     if (search) {
       const n = Number(search)
       q = Number.isInteger(n) && String(n) === search
@@ -121,7 +121,7 @@ export async function PATCH(req: NextRequest) {
     if (b.gender !== undefined) { if (!validGender(b.gender)) return fail('Gender theek nahi', 400); update.gender = b.gender }
     if (b.newPassword) { if (!validPassword(b.newPassword)) return fail('Password kam az kam 8 characters ka ho', 400); update.password_hash = hashPassword(b.newPassword); update.password_enc = encryptText(b.newPassword) }
     if (typeof b.status === 'string') {
-      if (b.status !== 'active' && b.status !== 'blocked') return fail('Status theek nahi', 400)
+      if (b.status !== 'active' && b.status !== 'blocked' && b.status !== 'pending') return fail('Status theek nahi', 400)
       update.status = b.status
       if (b.status === 'blocked') {
         if (b.blockedUntil !== null && b.blockedUntil !== undefined) {
