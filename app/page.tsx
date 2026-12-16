@@ -12,6 +12,7 @@ const ago=(t?:string|null)=>{if(!t) return ''; const x=Math.max(0,Math.round((Da
 const dur=(a?:string|null,b?:string|null)=>{if(!a||!b) return ''; const m=Math.max(0,Math.round((new Date(b).getTime()-new Date(a).getTime())/60000)); return m<60?m+' min':Math.floor(m/60)+' ghante '+(m%60)+' min'}
 const place=(a:any)=>[a?.city,a?.region,a?.country].filter(Boolean).join(', ')||'Maloom nahi'
 const genderLabel=(g?:string)=>g==='male'?'Male':g==='female'?'Female':'Other'
+const vehicleTypeLabel=(v?:string)=>({car_all:'Car / SUV',bike:'Bike',rickshaw:'Rickshaw',loader_rickshaw:'Loader Rickshaw',loader_pickup:'Loader Pickup',loader_shahzore:'Shahzore',loader_mazda:'Mazda'} as Record<string,string>)[v||'']||v||'—'
 const YEARS=Array.from({length:26},(_,i)=>String(2026-i))
 const devIcon=(t?:string)=>t==='Mobile'?'📱':t==='Tablet'?'📲':'💻'
 const compress=async(file:File):Promise<Blob>=>{
@@ -863,8 +864,14 @@ return(
   <div className="grid sm:grid-cols-2 gap-3 mt-5 text-sm">
    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Phone</p><p className="font-medium">{d.country_code} {d.phone}</p></div>
    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Rating</p><p className="font-medium">⭐ {d.rating||0} ({d.rating_count||0} reviews)</p></div>
-   <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Status</p><p className="font-medium">{d.status==='blocked'?'Blocked — '+remainingStr(d.blocked_until):'Active'}</p></div>
-   {kind==='driver'&&<div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Car</p><p className="font-medium">{d.car_company} {d.car_name} {d.car_model}</p></div>}
+   <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Status</p><p className="font-medium">{d.status==='blocked'?'Blocked — '+remainingStr(d.blocked_until):d.status==='pending'?'Pending approval':'Active'}</p></div>
+   {kind==='driver'&&<>
+    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Vehicle</p><p className="font-medium">{vehicleTypeLabel(d.vehicle_type)}</p></div>
+    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Brand / Model</p><p className="font-medium">{d.car_company||'—'} {d.car_name||''}</p></div>
+    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Model Year</p><p className="font-medium">{d.vehicle_year||d.car_model||'—'}</p></div>
+    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Color</p><p className="font-medium">{d.vehicle_color||'—'}</p></div>
+    <div className="bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Number Plate</p><p className="font-medium">{d.vehicle_plate||'—'}</p></div>
+   </>}
   </div>
 
   <p className="text-xs font-bold mt-5">Tasveerein</p>
