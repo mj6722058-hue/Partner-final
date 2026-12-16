@@ -1,6 +1,6 @@
 -- Fair Deals mobile registration support
 -- Run once in Supabase SQL Editor before deploying the registration API.
--- Existing accounts keep their current status. New mobile signups will be inserted as 'pending'.
+-- Existing accounts keep their current status. New mobile signups become 'active' immediately after successful OTP verification.
 -- Admin-created accounts continue to use the existing 'active' default.
 
 alter table public.drivers
