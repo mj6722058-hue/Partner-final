@@ -25,6 +25,7 @@ function hasValidSignature(type: string, bytes: Buffer) {
 
 export async function POST(req: NextRequest) {
   const uploaded: string[] = []
+  let accountCreated = false
   try {
     const form = await req.formData()
     const role = clean(form.get('role'))
@@ -40,6 +41,45 @@ export async function POST(req: NextRequest) {
     if (!/^\d{6}$/.test(code)) return fail('6 digit OTP likhein', 400)
     if (!validName(firstName) || !validName(lastName)) return fail('Pehla aur aakhri naam likhein', 400)
     if (!['male', 'female', 'other'].includes(gender)) return fail('Gender chunein', 400)
+
+    const fields = role === 'driver'
+      ? ['idFront', 'idBack', 'selfie', 'licFront', 'licBack', 'carFront', 'carBack']
+      : ['idFront', 'idBack', 'selfie']
+    const files: Record<string, { file: File; bytes: Buffer; ext: string }> = {}
+    for (const field of fields) {
+      const value = form.get(field)
+      if (!(value instanceof File) || value.size <= 0 || value.size > MAX_BYTES) {
+        return fail(`${field} ki tasveer missing hai ya 6MB se bari hai`, 400)
+      }
+      const ext = TYPES[value.type]
+      if (!ext) return fail('Sirf JPG, PNG ya WEBP tasveerein upload karein', 400)
+      const bytes = Buffer.from(await value.arrayBuffer())
+      if (!hasValidSignature(value.type, bytes)) return fail('Tasveer file valid nahi hai', 400)
+      files[field] = { file: value, bytes, ext }
+    }
+
+    let vehicle: Record<string, string | number> = {}
+    if (role === 'driver') {
+      const vehicleType = clean(form.get('vehicleType'))
+      const yearText = clean(form.get('vehicleYear'))
+      const year = Number(yearText)
+      const brand = clean(form.get('brand'))
+      const model = clean(form.get('model'))
+      const color = clean(form.get('vehicleColor'))
+      const plate = clean(form.get('vehiclePlate')).toUpperCase()
+      if (!['car_all', 'bike', 'rickshaw', 'loader_rickshaw', 'loader_pickup', 'loader_shahzore', 'loader_mazda'].includes(vehicleType)) return fail('Vehicle type theek nahi', 400)
+      if (!/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1960 || year > 2100) return fail('Vehicle year theek nahi', 400)
+      if (!brand || brand.length > 80 || !model || model.length > 80 || !color || color.length > 40 || !plate || plate.length > 24) return fail('Vehicle ki tamam details likhein', 400)
+      vehicle = {
+        car_company: brand,
+        car_name: model,
+        car_model: String(year),
+        vehicle_type: vehicleType,
+        vehicle_year: year,
+        vehicle_color: color,
+        vehicle_plate: plate,
+      }
+    }
 
     const fullPhone = countryCode + phone
     const accountTable = role === 'driver' ? 'drivers' : 'passengers'
@@ -62,41 +102,19 @@ export async function POST(req: NextRequest) {
       return fail('OTP ghalat hai', 400)
     }
 
-    const fields = role === 'driver'
-      ? ['idFront', 'idBack', 'selfie', 'licFront', 'licBack', 'carFront', 'carBack']
-      : ['idFront', 'idBack', 'selfie']
-    const files: Record<string, { path: string; type: string }> = {}
-    for (const field of fields) {
-      const value = form.get(field)
-      if (!(value instanceof File) || value.size <= 0 || value.size > MAX_BYTES) {
-        return fail(`\${field} ki tasveer missing hai ya 6MB se bari hai`, 400)
-      }
-      const ext = TYPES[value.type]
-      if (!ext) return fail('Sirf JPG, PNG ya WEBP tasveerein upload karein', 400)
-      const bytes = Buffer.from(await value.arrayBuffer())
-      if (!hasValidSignature(value.type, bytes)) return fail('Tasveer file valid nahi hai', 400)
-      files[field] = { path: '', type: value.type }
-      const objectPath = `\${role}/\${randomUUID()}/\${randomUUID()}.\${ext}`
-      // Use one stable account folder for every document in this registration.
-      files[field].path = objectPath
-      const { error: uploadError } = await adminDb().storage.from('driver-media').upload(objectPath, bytes, { contentType: value.type, upsert: false })
-      if (uploadError) throw uploadError
-      uploaded.push(objectPath)
-    }
-
-    // All files for one account must share the same folder. Re-home them after validation.
+    // A single account folder keeps every private document together.
     const userId = randomUUID()
     const finalPaths: Record<string, string> = {}
     for (const field of fields) {
-      const oldPath = files[field].path
-      const ext = TYPES[files[field].type]
-      const newPath = `\${role}/\${userId}/\${randomUUID()}.\${ext}`
-      const { data: downloaded, error: downloadError } = await adminDb().storage.from('driver-media').download(oldPath)
-      if (downloadError || !downloaded) throw downloadError || new Error('Uploaded image could not be read')
-      const { error: moveUploadError } = await adminDb().storage.from('driver-media').upload(newPath, Buffer.from(await downloaded.arrayBuffer()), { contentType: files[field].type, upsert: false })
-      if (moveUploadError) throw moveUploadError
-      uploaded.push(newPath)
-      finalPaths[field] = newPath
+      const item = files[field]
+      const objectPath = `${role}/${userId}/${randomUUID()}.${item.ext}`
+      const { error: uploadError } = await adminDb().storage.from('driver-media').upload(objectPath, item.bytes, {
+        contentType: item.file.type,
+        upsert: false,
+      })
+      if (uploadError) throw uploadError
+      uploaded.push(objectPath)
+      finalPaths[field] = objectPath
     }
 
     const generatedPassword = randomBytes(32).toString('base64url')
@@ -116,51 +134,42 @@ export async function POST(req: NextRequest) {
       status: 'pending',
     }
 
-    let inserted: { list_no: number } | null = null
+    let listNo: number
     if (role === 'driver') {
-      const vehicleType = clean(form.get('vehicleType'))
-      const year = Number(clean(form.get('vehicleYear')))
-      const brand = clean(form.get('brand'))
-      const model = clean(form.get('model'))
-      const color = clean(form.get('vehicleColor'))
-      const plate = clean(form.get('vehiclePlate')).toUpperCase()
-      if (!['car_all', 'bike', 'rickshaw', 'loader_rickshaw', 'loader_pickup', 'loader_shahzore', 'loader_mazda'].includes(vehicleType)) return fail('Vehicle type theek nahi', 400)
-      if (!Number.isInteger(year) || year < 1960 || year > 2100) return fail('Vehicle year theek nahi', 400)
-      if (!brand || brand.length > 80 || !model || model.length > 80 || !color || color.length > 40 || !plate || plate.length > 24) return fail('Vehicle ki tamam details likhein', 400)
       const { data, error } = await adminDb().from('drivers').insert({
         ...common,
         lic_front_url: finalPaths.licFront,
         lic_back_url: finalPaths.licBack,
         car_front_url: finalPaths.carFront,
         car_back_url: finalPaths.carBack,
-        car_company: brand,
-        car_name: model,
-        car_model: String(year),
-        vehicle_type: vehicleType,
-        vehicle_year: year,
-        vehicle_color: color,
-        vehicle_plate: plate,
+        ...vehicle,
       }).select('list_no').single()
       if (error) {
         if ((error as any).code === '23505') return fail('Ye phone number pehle se registered hai', 409)
         throw error
       }
-      inserted = data
+      listNo = data.list_no
     } else {
       const { data, error } = await adminDb().from('passengers').insert(common).select('list_no').single()
       if (error) {
         if ((error as any).code === '23505') return fail('Ye phone number pehle se registered hai', 409)
         throw error
       }
-      inserted = data
+      listNo = data.list_no
     }
+    accountCreated = true
 
-    const { error: consumeError } = await adminDb().from(otpTable).delete().eq('phone', fullPhone)
-    if (consumeError) throw consumeError
-    return NextResponse.json({ ok: true, listNo: inserted?.list_no, status: 'pending', message: 'Registration Admin approval ke liye submit ho gayi hai.' })
+    // A created account makes this OTP unusable even if cleanup of the OTP row is delayed.
+    await adminDb().from(otpTable).delete().eq('phone', fullPhone)
+    return NextResponse.json({
+      ok: true,
+      listNo,
+      status: 'pending',
+      message: 'Registration Admin approval ke liye submit ho gayi hai.',
+    })
   } catch (error) {
-    if (uploaded.length) {
-      await adminDb().storage.from('driver-media').remove(uploaded).catch(() => ({ data: null, error: null }))
+    if (!accountCreated && uploaded.length) {
+      await adminDb().storage.from('driver-media').remove(uploaded)
     }
     return serverError(error)
   }
