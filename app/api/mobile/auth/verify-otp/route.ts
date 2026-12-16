@@ -57,7 +57,12 @@ export async function POST(req: NextRequest) {
     if (accountError) throw accountError
 
     if (account) {
-      if (account.status === 'pending') return mobileFail('Purana account Admin approval ka intezar kar raha hai', 403)
+      if (account.status === 'pending') {
+        const { error: activateError } = await adminDb().from(accountTable)
+          .update({ status: 'active', blocked_until: null }).eq('id', account.id)
+        if (activateError) throw activateError
+        account.status = 'active'
+      }
       if (account.status === 'blocked') {
         if (account.blocked_until && new Date(account.blocked_until).getTime() <= Date.now()) {
           const { error: unblockError } = await adminDb().from(accountTable)
