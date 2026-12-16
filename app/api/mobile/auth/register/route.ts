@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { encryptText, hashPassword } from '@/lib/admin-crypto'
+import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 
 export const runtime = 'nodejs'
@@ -22,6 +23,8 @@ function hasValidSignature(type: string, bytes: Buffer) {
   if (type === 'image/webp') return bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
   return false
 }
+
+export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
 
 export async function POST(req: NextRequest) {
   const uploaded: string[] = []
@@ -163,6 +166,8 @@ export async function POST(req: NextRequest) {
     await adminDb().from(otpTable).delete().eq('phone', fullPhone)
     return NextResponse.json({
       ok: true,
+      token: createMobileToken(userId, role as MobileRole),
+      user: { id: userId, listNo, firstName, lastName, role, countryCode, phone },
       listNo,
       status: 'active',
       message: 'OTP verify ho gaya. Aap ka account active hai.',
