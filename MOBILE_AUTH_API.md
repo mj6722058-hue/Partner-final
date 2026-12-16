@@ -152,3 +152,12 @@ Run `lib/fair-deals-gps.sql` once in Supabase SQL Editor after the main mobile s
 
 - `GET /api/mobile/wallet` — returns the authenticated driver's current balance and up to 200 ledger transactions. The API never accepts a driver ID from the client; it derives the account from the signed Bearer token.
 - The Fair Deals `wallet.html` page now loads the real balance and transaction history from this endpoint. Top-ups remain Admin-controlled; the mobile page does not let a driver create their own credit.
+
+
+## Passenger ratings
+
+Run `lib/fair-deals-ratings.sql` once in Supabase SQL Editor after the main mobile setup and the existing driver schema. It adds a ride reference to driver comments and a database function that prevents duplicate ratings and recalculates the driver's average.
+
+- `POST /api/mobile/rides/:id/rating` — passenger-only; accepts a 1–5 star rating and optional comment for their own completed ride.
+- Fair Deals opens `rate-driver.html` after the passenger's ride becomes completed and saves the rating through this endpoint.
+- Tips are not connected to a payment provider yet and are visibly marked as coming soon; no tip payment is collected.
