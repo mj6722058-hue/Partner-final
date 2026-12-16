@@ -13,7 +13,7 @@ const validGender = (g: unknown): g is string => g === 'male' || g === 'female' 
 
 const COLS = `id,list_no,first_name,last_name,gender,country_code,phone,username,status,blocked_until,last_active,rating,rating_count,balance,
  selfie_url,id_front_url,id_back_url,lic_front_url,lic_back_url,car_front_url,car_back_url,car_left_url,car_right_url,
- car_company,car_name,car_model,created_at`
+ car_company,car_name,car_model,vehicle_type,vehicle_year,vehicle_color,vehicle_plate,created_at`
 
 const withOnline = (rows: any[]) => rows.map((r) => ({
   ...r,
@@ -136,6 +136,7 @@ export async function PATCH(req: NextRequest) {
       selfieUrl: 'selfie_url', idFrontUrl: 'id_front_url', idBackUrl: 'id_back_url',
       licFrontUrl: 'lic_front_url', licBackUrl: 'lic_back_url',
       carFrontUrl: 'car_front_url', carBackUrl: 'car_back_url', carLeftUrl: 'car_left_url', carRightUrl: 'car_right_url',
+      vehicleType: 'vehicle_type', vehicleYear: 'vehicle_year', vehicleColor: 'vehicle_color', vehiclePlate: 'vehicle_plate',
     }
     for (const [k, col] of Object.entries(fieldMap)) if (b[k] !== undefined) update[col] = b[k] || null
     if (Object.keys(update).length === 0) return fail('Kuch change nahi kiya', 400)
