@@ -24,12 +24,18 @@ export async function GET(req: NextRequest) {
     ])
     if (driversResult.error) throw driversResult.error
     if (passengersResult.error) throw passengersResult.error
+    const activeRideIds = (rides || []).filter(r => r.driver_id && ['accepted','arrived','started'].includes(r.status)).map(r => r.id)
+    const { data: locations, error: locationError } = activeRideIds.length
+      ? await adminDb().from('mobile_driver_locations').select('driver_id,ride_id,latitude,longitude,heading,speed,updated_at').in('ride_id', activeRideIds)
+      : { data: [], error: null }
+    if (locationError) throw locationError
     const drivers = Object.fromEntries((driversResult.data || []).map(d => [d.id, d]))
     const passengers = Object.fromEntries((passengersResult.data || []).map(p => [p.id, p]))
+    const liveLocations = Object.fromEntries((locations || []).map(location => [location.ride_id, location]))
     return NextResponse.json({
       rides: (rides || []).map(r => ({
         ...r,
-        driver: r.driver_id ? drivers[r.driver_id] || null : null,
+        driver: r.driver_id ? { ...(drivers[r.driver_id] || {}), liveLocation: liveLocations[r.id] || null } : null,
         passenger: passengers[r.passenger_id] || null,
       })),
     })
