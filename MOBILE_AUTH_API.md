@@ -63,7 +63,7 @@ Request JSON:
 - The endpoint applies a best-effort per-instance request limit. A persistent distributed rate limiter is still needed before public launch.
 - Both SMS and WhatsApp are planned provider options; neither provider is connected by this temporary endpoint.
 
-The registration endpoint must verify the hashed OTP server-side, enforce expiry and attempt limits, and consume it once. Do not treat the development OTP as real phone verification. New Fair Deals mobile registrations will use `status='pending'` and must not be allowed to log in until an Admin approves them. The schema migration `lib/fair-deals-registration.sql` adds this status and the extra vehicle fields; run it in Supabase SQL Editor before deploying the registration endpoint.
+The registration endpoint `POST /api/mobile/auth/register` now accepts multipart form data, re-checks the hashed OTP server-side, enforces expiry and five-attempt limits, validates required images, stores documents in the private `driver-media` bucket under one account folder, creates a `pending` driver/passenger row, and consumes the OTP after a successful insert. It does not trust the UI pre-check. The endpoint requires the SQL migration `lib/fair-deals-registration.sql` to be run in Supabase SQL Editor first. The Fair Deals HTML signup screens are not yet wired to this endpoint, and production OTP delivery remains disabled until an SMS/WhatsApp provider is configured.
 
 ## POST /api/mobile/auth/verify-otp
 
@@ -79,7 +79,7 @@ Request JSON:
 
 ## Fair Deals driver registration field mapping
 
-The current Fair Deals driver form collects first/last name, gender, ID front/back, selfie with ID, licence front/back, car front/back, vehicle type, brand, model, year, color, and number plate. The existing `drivers` table already stores the identity/document and car brand/model fields, but it does not yet have dedicated columns for vehicle type, year, color, or plate. A separate SQL migration was added at `lib/fair-deals-vehicle-fields.sql` to add those four fields. It has **not** been run against Supabase, and no API currently depends on those columns. Referral code is also collected but has no referral system or database mapping yet.
+The current Fair Deals driver form collects first/last name, gender, ID front/back, selfie with ID, licence front/back, car front/back, vehicle type, brand, model, year, color, and number plate. The existing `drivers` table already stores the identity/document and car brand/model fields, but it does not yet have dedicated columns for vehicle type, year, color, or plate. The SQL migration `lib/fair-deals-registration.sql` adds the `pending` status to both account tables and the four driver vehicle fields. It must be run in Supabase before registration can succeed. The Admin drivers API now returns and accepts these vehicle fields; the Admin screen still needs a visual pass to confirm how they should be displayed. Referral code is also collected but has no referral system or database mapping yet.
 
 The Passenger form collects first/last name, gender, ID front/back, and selfie. Its gender selector currently has no explicit element ID, and the form has no phone field; the phone number is held in browser localStorage from the earlier phone screen. The signup pages currently do not submit these fields to a server.
 
@@ -88,7 +88,7 @@ The Passenger form collects first/last name, gender, ID front/back, and selfie. 
 1. These are login/session endpoints for accounts that already have a password in the existing Partner-final tables. They do not create accounts.
 2. Fair Deals currently uses demo OTP/localStorage and does not collect a login password. The app UI must not be switched to this API until the intended sign-in experience is agreed and wired.
 3. Existing OTP endpoints are not a usable public mobile flow: `/api/admin/drivers/otp` and `/api/admin/passengers/otp` require an Admin session and return `devCode`; `/api/send-whatsapp-otp` returns the OTP in its response and only logs it (it does not call WhatsApp); `/api/verify-whatsapp-otp` verifies a separate legacy `otp_codes` table. Do not connect the Fair Deals app to these endpoints for production. A real provider integration must send the code server-side and verify it without ever returning the OTP to the app.
-4. The Fair Deals driver/passenger signup forms currently only validate fields and navigate to a success page; they do not upload documents or create database rows. A separate secure registration/upload workflow is still required.
+4. The secure server registration endpoint is now implemented, but the Fair Deals driver/passenger signup forms still only validate fields and navigate to a success page; front-end wiring and end-to-end testing remain.
 5. No Android/Capacitor wrapper is present in the Fair Deals repository yet.
 
 ## OTP security audit
@@ -97,4 +97,4 @@ The existing driver/passenger OTP tables store hashed codes and expire them afte
 A real public signup flow still needs a configured SMS/WhatsApp provider and server-side credentials. Until that is selected and configured, public OTP sending must remain unavailable rather than pretending a phone number was verified.
 
 ## Checkpoint
-The two mobile auth endpoints and their token helper are committed. The mobile login route had malformed escaped newline text; this was corrected in commit `0f56cd9`. A schema-only migration for the extra Fair Deals vehicle fields was added in commit `247807f`; it is not applied to Supabase, and the live Admin API was deliberately left unchanged until that migration is run. No existing website UI or Fair Deals UI was changed. Build/deployment verification remains pending.
+The mobile auth endpoints, registration endpoint, and token helper are committed. The registration endpoint's upload-path and validation flow was corrected; Admin driver API now includes the Fair Deals vehicle fields. The mobile login route had malformed escaped newline text; this was corrected in commit `0f56cd9`. A schema-only migration for the extra Fair Deals vehicle fields was added in commit `247807f`; it is not applied to Supabase, and the live Admin API was deliberately left unchanged until that migration is run. No existing website UI or Fair Deals UI was changed. Build/deployment verification remains pending.
