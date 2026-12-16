@@ -49,6 +49,22 @@ Send the same Bearer token. The path must be inside the caller's own role/accoun
 
 **Scope:** this upload API is for already authenticated accounts. It does not solve pre-registration document upload or OTP delivery; those remain separate work.
 
+## POST /api/mobile/auth/otp (temporary free testing)
+
+Request JSON:
+```json
+{ "role": "driver", "countryCode": "+92", "phone": "3001234567" }
+```
+
+- Uses the existing `driver_otps` or `passenger_otps` table and stores only a SHA-256 hash of the six-digit code.
+- Code expires after five minutes; a new request replaces the previous code for that phone.
+- Returns `devCode` only in local development and Vercel Preview deployments. This code is for testing only and does not prove ownership of the phone number.
+- On Vercel Production the endpoint returns HTTP 503 until a real SMS or WhatsApp provider is configured; it never returns an OTP in production.
+- The endpoint applies a best-effort per-instance request limit. A persistent distributed rate limiter is still needed before public launch.
+- Both SMS and WhatsApp are planned provider options; neither provider is connected by this temporary endpoint.
+
+The registration endpoint must verify the hashed OTP server-side, enforce expiry and attempt limits, and consume it once. Do not treat the development OTP as real phone verification.
+
 ## Fair Deals driver registration field mapping
 
 The current Fair Deals driver form collects first/last name, gender, ID front/back, selfie with ID, licence front/back, car front/back, vehicle type, brand, model, year, color, and number plate. The existing `drivers` table already stores the identity/document and car brand/model fields, but it does not yet have dedicated columns for vehicle type, year, color, or plate. A separate SQL migration was added at `lib/fair-deals-vehicle-fields.sql` to add those four fields. It has **not** been run against Supabase, and no API currently depends on those columns. Referral code is also collected but has no referral system or database mapping yet.
