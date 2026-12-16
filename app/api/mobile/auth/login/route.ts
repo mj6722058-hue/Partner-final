@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyPassword } from '@/lib/admin-crypto'
+import { DUMMY_HASH, clearFails, isLocked, registerFail, verifyPassword } from '@/lib/admin-crypto'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 
@@ -18,15 +18,22 @@ export async function POST(req: NextRequest) {
     if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return fail('Phone number theek nahi', 400)
     if (password.length < 1 || password.length > 100) return fail('Password likhein', 400)
 
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const lockKey = `mobile-login:${ip}:${role}:${countryCode}${phone}`
+    if (isLocked(lockKey)) return fail('Bohat zyada ghalat koshishen. 15 minute baad dobara try karein', 429)
+
     const table = role === 'driver' ? 'drivers' : 'passengers'
+    const columns = role === 'driver'
+      ? 'id,list_no,first_name,last_name,country_code,phone,password_hash,status,blocked_until,balance'
+      : 'id,list_no,first_name,last_name,country_code,phone,password_hash,status,blocked_until'
     const { data: user, error } = await adminDb()
       .from(table)
-      .select('id,list_no,first_name,last_name,country_code,phone,password_hash,status,blocked_until,balance')
+      .select(columns)
       .eq('country_code', countryCode)
       .eq('phone', phone)
       .maybeSingle()
     if (error) throw error
-    if (!user || !verifyPassword(password, user.password_hash)) return fail('Phone ya password ghalat hai', 401)
+    if (!user || !verifyPassword(password, user.password_hash || DUMMY_HASH)) {\n      registerFail(lockKey)\n      return fail('Phone ya password ghalat hai', 401)\n    }\n    clearFails(lockKey)
 
     if (user.status === 'blocked') {
       if (user.blocked_until && new Date(user.blocked_until).getTime() <= Date.now()) {
@@ -50,7 +57,7 @@ export async function POST(req: NextRequest) {
         role,
         countryCode: user.country_code,
         phone: user.phone,
-        balance: role === 'driver' ? Number(user.balance || 0) : undefined,
+        balance: role === 'driver' ? Number((user as any).balance || 0) : undefined,
       },
     })
   } catch (error) {
