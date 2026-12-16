@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
       selfie_url: finalPaths.selfie,
       id_front_url: finalPaths.idFront,
       id_back_url: finalPaths.idBack,
-      status: 'pending',
+      status: 'active',
     }
 
     let listNo: number
@@ -164,8 +164,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       listNo,
-      status: 'pending',
-      message: 'Registration Admin approval ke liye submit ho gayi hai.',
+      status: 'active',
+      message: 'OTP verify ho gaya. Aap ka account active hai.',
     })
   } catch (error) {
     if (!accountCreated && uploaded.length) {
