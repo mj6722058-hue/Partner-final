@@ -146,3 +146,9 @@ Run `lib/fair-deals-gps.sql` once in Supabase SQL Editor after the main mobile s
 - `GET /api/mobile/location?rideId=...` — only the passenger who booked that ride can retrieve the driver's latest location. Data older than 60 seconds is treated as unavailable.
 - The Fair Deals driver page requests browser location permission only while an active assigned ride exists. The passenger page refreshes the marker while following the ride.
 - The location row is deleted when the driver completes the ride. GPS is not collected for idle drivers and this browser-based tracking requires the driver app to remain open and location permission to remain enabled.
+
+
+## Driver wallet
+
+- `GET /api/mobile/wallet` — returns the authenticated driver's current balance and up to 200 ledger transactions. The API never accepts a driver ID from the client; it derives the account from the signed Bearer token.
+- The Fair Deals `wallet.html` page now loads the real balance and transaction history from this endpoint. Top-ups remain Admin-controlled; the mobile page does not let a driver create their own credit.
