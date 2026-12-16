@@ -3,10 +3,12 @@ import { DUMMY_HASH, clearFails, isLocked, registerFail, verifyPassword } from '
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 
+import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+export async function OPTIONS() { return mobileOptions() }
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,13 +18,13 @@ export async function POST(req: NextRequest) {
     const phone = typeof body.phone === 'string' ? body.phone.replace(/\D/g, '') : ''
     const password = typeof body.password === 'string' ? body.password : ''
 
-    if (role !== 'driver' && role !== 'passenger') return fail('Account type theek nahi', 400)
-    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return fail('Phone number theek nahi', 400)
-    if (password.length < 1 || password.length > 100) return fail('Password likhein', 400)
+    if (role !== 'driver' && role !== 'passenger') return mobileFail('Account type theek nahi', 400)
+    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return mobileFail('Phone number theek nahi', 400)
+    if (password.length < 1 || password.length > 100) return mobileFail('Password likhein', 400)
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     const lockKey = `mobile-login:${ip}:${role}:${countryCode}${phone}`
-    if (isLocked(lockKey)) return fail('Bohat zyada ghalat koshishen. 15 minute baad dobara try karein', 429)
+    if (isLocked(lockKey)) return mobileFail('Bohat zyada ghalat koshishen. 15 minute baad dobara try karein', 429)
 
     const table = role === 'driver' ? 'drivers' : 'passengers'
     const columns = role === 'driver'
@@ -38,11 +40,11 @@ export async function POST(req: NextRequest) {
 
     if (!user || !verifyPassword(password, user.password_hash || DUMMY_HASH)) {
       registerFail(lockKey)
-      return fail('Phone ya password ghalat hai', 401)
+      return mobileFail('Phone ya password ghalat hai', 401)
     }
     clearFails(lockKey)
 
-    if (user.status === 'pending') return fail('Aap ki registration Admin approval ka intezar kar rahi hai', 403)
+    if (user.status === 'pending') return mobileFail('Aap ki registration Admin approval ka intezar kar rahi hai', 403)
 
     if (user.status === 'blocked') {
       if (user.blocked_until && new Date(user.blocked_until).getTime() <= Date.now()) {
@@ -50,12 +52,12 @@ export async function POST(req: NextRequest) {
           .update({ status: 'active', blocked_until: null }).eq('id', user.id)
         if (updateError) throw updateError
       } else {
-        return fail('Aap ka account Admin ne temporarily block kiya hua hai', 403)
+        return mobileFail('Aap ka account Admin ne temporarily block kiya hua hai', 403)
       }
     }
 
     const token = createMobileToken(user.id, role)
-    return NextResponse.json({
+    return mobileJson({
       ok: true,
       token,
       user: {
@@ -70,6 +72,6 @@ export async function POST(req: NextRequest) {
       },
     })
   } catch (error) {
-    return serverError(error)
+    return mobileServerError(error)
   }
 }
