@@ -83,6 +83,9 @@ const [balanceView,setBalanceView]=useState<{driver:any,balance:number,transacti
 const [balForm,setBalForm]=useState({rideDetail:'',percent:'',amount:'',type:'debit'})
 const [balanceEditAmount,setBalanceEditAmount]=useState('')
 const [balanceEditBusy,setBalanceEditBusy]=useState(false)
+const [commissionPercent,setCommissionPercent]=useState(0)
+const [commissionDraft,setCommissionDraft]=useState('0')
+const [commissionBusy,setCommissionBusy]=useState(false)
 const [clockTick,setClockTick]=useState(0)
 useEffect(()=>{const i=setInterval(()=>setClockTick(t=>t+1),30000); return()=>clearInterval(i)},[])
 const remainingStr=(iso?:string|null)=>{
@@ -168,7 +171,9 @@ const api=async(url:string,method='GET',body?:any)=>{
  return {ok:r.ok,data:d}
 }
 const loadAccounts=async()=>{const r=await api('/api/admin/accounts'); if(r.ok){setAccounts(r.data.accounts||[]); setMain(r.data.main||null); setTracking(r.data.tracking!==false)}}
-useEffect(()=>{if(isLogin&&role==='root'){loadAccounts(); if(tab==='settings'){const i=setInterval(loadAccounts,15000); return()=>clearInterval(i)}}},[isLogin,role,tab])
+const loadCommission=async()=>{const r=await api('/api/admin/commission'); if(r.ok){const n=Number(r.data.commissionPercent||0); setCommissionPercent(n); setCommissionDraft(String(n))}}
+const saveCommission=async()=>{const n=Number(commissionDraft); if(!Number.isFinite(n)||n<0||n>100){alert('Commission 0 se 100 percent ke darmiyan rakhein'); return} setCommissionBusy(true); const r=await api('/api/admin/commission','PATCH',{commissionPercent:n}); setCommissionBusy(false); if(!r.ok){alert(r.data.error||'Commission save nahi hui'); return} setCommissionPercent(Number(r.data.commissionPercent)); setCommissionDraft(String(r.data.commissionPercent)); alert('Commission percentage save ho gayi')}
+useEffect(()=>{if(isLogin&&role==='root'){loadAccounts(); if(tab==='settings'){loadCommission(); const i=setInterval(()=>{loadAccounts(); loadCommission()},15000); return()=>clearInterval(i)}}},[isLogin,role,tab])
 const openHistory=async(username:string)=>{setHist({username,rows:null}); const r=await api('/api/admin/sessions?username='+encodeURIComponent(username)+'&limit=20'); setHist({username,rows:r.ok?(r.data.sessions||[]):[]})}
 const openLive=(username:string)=>setLive({username,s:null})
 useEffect(()=>{
@@ -567,6 +572,16 @@ return(
 {tab==='settings'&&(
 <div className="bg-white rounded-2xl border p-6 max-w-6xl">
 <h2 className="font-bold text-xl">⚙️ Settings</h2>
+<div className="mt-6 border-2 border-emerald-200 bg-emerald-50/50 rounded-2xl p-5">
+<h3 className="font-bold text-lg">🚕 Fair Deals Driver Commission</h3>
+<p className="text-sm text-gray-600 mt-1">Ride complete hone par yahi percentage driver ke balance se commission ke taur par deduct hoga. Har ride par us waqt ka saved percentage record hoga.</p>
+<div className="flex flex-wrap items-end gap-3 mt-4">
+<div><label className="block text-xs font-bold text-gray-600 mb-1">Commission percentage (0–100%)</label><div className="flex items-center gap-2"><input type="number" min="0" max="100" step="0.01" value={commissionDraft} onChange={e=>setCommissionDraft(e.target.value)} className="w-36 border rounded-xl px-4 py-3 text-lg font-bold"/><span className="font-bold text-lg">%</span></div></div>
+<button onClick={saveCommission} disabled={commissionBusy} className="bg-emerald-600 disabled:opacity-50 text-white px-6 py-3 rounded-xl text-sm font-bold">{commissionBusy?'Saving...':'Save Commission'}</button>
+<button onClick={()=>setCommissionDraft(String(commissionPercent))} className="border px-4 py-3 rounded-xl text-sm font-semibold">Reset</button>
+</div>
+<p className="text-xs text-gray-500 mt-3">Current saved rate: <b>{commissionPercent}%</b>. Naya rate sirf aane wali rides par apply hoga; purani completed rides dobara charge nahi hongi.</p>
+</div>
 <div className="grid md:grid-cols-2 gap-6 mt-6">
 <div className="border-2 border-black rounded-2xl p-5">
 <h3 className="font-bold mb-2">Create New ID</h3>
