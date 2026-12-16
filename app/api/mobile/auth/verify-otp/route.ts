@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
 
     const accountTable = role === 'driver' ? 'drivers' : 'passengers'
     const { data: account, error: accountError } = await adminDb().from(accountTable)
-      .select('id,list_no,first_name,last_name,country_code,phone,status,blocked_until,balance')
+      .select(role === 'driver' ? 'id,list_no,first_name,last_name,country_code,phone,status,blocked_until,balance' : 'id,list_no,first_name,last_name,country_code,phone,status,blocked_until')
       .eq('country_code', countryCode).eq('phone', phone).maybeSingle()
     if (accountError) throw accountError
 
