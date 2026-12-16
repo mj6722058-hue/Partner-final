@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     }
 
     if (identity.role === 'passenger' && action === 'cancel') {
-      const { data, error } = await adminDb().from('rides').update({
+      const { data, error } = await adminDb().from('mobile_rides').update({
         status: 'cancelled', cancelled_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       }).eq('id', id).eq('passenger_id', identity.sub).eq('status', 'requested').select('*').maybeSingle()
       if (error) throw error
@@ -58,7 +58,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
       if (action === 'started') update.started_at = now
       if (action === 'completed') update.completed_at = now
       const allowedPrevious = action === 'arrived' ? ['accepted'] : action === 'started' ? ['arrived'] : ['started']
-      const { data, error } = await adminDb().from('rides').update(update)
+      const { data, error } = await adminDb().from('mobile_rides').update(update)
         .eq('id', id).eq('driver_id', identity.sub).in('status', allowedPrevious).select('*').maybeSingle()
       if (error) throw error
       if (!data) return mobileFail('Ride status update nahi ho saka. Pehle wala step complete karein.', 409)
