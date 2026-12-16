@@ -161,3 +161,8 @@ The same `lib/fair-deals-mobile-features.sql` script adds a ride reference to dr
 - `POST /api/mobile/rides/:id/rating` — passenger-only; accepts a 1–5 star rating and optional comment for their own completed ride.
 - Fair Deals opens `rate-driver.html` after the passenger's ride becomes completed and saves the rating through this endpoint.
 - Tips are not connected to a payment provider yet and are visibly marked as coming soon; no tip payment is collected.
+
+
+## Admin-configurable driver commission
+
+Run `lib/fair-deals-commission.sql` once in Supabase SQL Editor after `lib/fair-deals-mobile-features.sql`. The Admin Settings tab can then save a commission percentage from 0 to 100. When a driver completes a mobile ride, `complete_mobile_ride_with_commission` atomically completes the ride, snapshots the active percentage into `driver_transactions.percent`, deducts the calculated amount from the driver's balance, and removes the ride GPS row. Changing the setting affects future ride completions only; completed rides are not charged again.
