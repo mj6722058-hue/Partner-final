@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       selfie_url: finalPaths.selfie,
       id_front_url: finalPaths.idFront,
       id_back_url: finalPaths.idBack,
-      status: 'active',
+      status: 'pending',
     }
 
     let listNo: number
@@ -178,11 +178,10 @@ export async function POST(req: NextRequest) {
     if (consumeError) throw consumeError
     return mobileJson({
       ok: true,
-      token: createMobileToken(userId, role as MobileRole),
       user: { id: userId, listNo, firstName, lastName, role, countryCode, phone },
       listNo,
       status: 'active',
-      message: 'OTP verify ho gaya. Aap ka account active hai.',
+      message: 'Registration submit ho gayi hai. Admin approval ke baad account active hoga.',
     })
   } catch (error) {
     if (!accountCreated && uploaded.length) {
