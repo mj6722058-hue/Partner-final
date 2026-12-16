@@ -62,7 +62,7 @@ const [drvDone,setDrvDone]=useState(false)
 // ---- passengers ----
 const [passengers,setPassengers]=useState<any[]>([])
 const [psgSearch,setPsgSearch]=useState('')
-const [psgFilter,setPsgFilter]=useState<'all'|'active'|'blocked'>('all')
+const [psgFilter,setPsgFilter]=useState<'all'|'pending'|'active'|'blocked'>('all')
 const [psgWiz,setPsgWiz]=useState(false)
 const [psgStep,setPsgStep]=useState(1)
 const [psgForm,setPsgForm]=useState(()=>({firstName:'',lastName:'',gender:'male',countryCode:'+92',phone:'',password:'',confirm:'',selfieUrl:'',idFrontUrl:'',idBackUrl:''}))
@@ -526,7 +526,7 @@ return(
  <h2 className="font-bold">Passengers</h2>
  <div className="flex flex-wrap gap-2 items-center">
   <input value={psgSearch} onChange={e=>setPsgSearch(e.target.value)} placeholder="List # ya phone se search karein" className="border rounded-full px-4 py-1.5 text-sm w-56"/>
-  <select value={psgFilter} onChange={e=>setPsgFilter(e.target.value as any)} className="border rounded-full px-3 py-1.5 text-sm"><option value="all">Sab</option><option value="active">Active</option><option value="blocked">Blocked</option></select>
+  <select value={psgFilter} onChange={e=>setPsgFilter(e.target.value as any)} className="border rounded-full px-3 py-1.5 text-sm"><option value="all">Sab</option><option value="pending">Pending</option><option value="active">Active</option><option value="blocked">Blocked</option></select>
   <button onClick={openPsgWizard} className="bg-black text-white px-4 py-2 rounded-full text-sm font-bold">＋ Create New ID</button>
  </div>
 </div>
