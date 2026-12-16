@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const session = await getSession(req)
     if (!session) return fail('Login nahi hai', 401)
     const status = req.nextUrl.searchParams.get('status')
-    let query = adminDb().from('rides').select('*').order('created_at', { ascending: false }).limit(500)
+    let query = adminDb().from('mobile_rides').select('*').order('created_at', { ascending: false }).limit(500)
     if (status && ['requested','accepted','arrived','started','completed','cancelled'].includes(status)) {
       query = query.eq('status', status)
     }
