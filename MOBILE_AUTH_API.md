@@ -60,7 +60,7 @@ Request JSON:
 - Code expires after five minutes; a new request replaces the previous code for that phone.
 - Returns `devCode` only in local development and Vercel Preview deployments. This code is for testing only and does not prove ownership of the phone number.
 - On Vercel Production the endpoint returns HTTP 503 until a real SMS or WhatsApp provider is configured; it never returns an OTP in production.
-- The endpoint applies a best-effort per-instance request limit. A persistent distributed rate limiter is still needed before public launch.
+- The endpoint enforces a 60-second cooldown per phone using the OTP table's creation time, plus a best-effort five-request per 15-minute per-instance limit by IP and role. A persistent distributed rate limiter is still needed before public launch.
 - Both SMS and WhatsApp are planned provider options; neither provider is connected by this temporary endpoint.
 
 The registration endpoint `POST /api/mobile/auth/register` now accepts multipart form data, re-checks the hashed OTP server-side, enforces expiry and five-attempt limits, validates required images, stores documents in the private `driver-media` bucket under one account folder, creates an `active` driver/passenger row immediately after OTP verification, and consumes the OTP after a successful insert. It does not trust the UI pre-check. The endpoint requires the SQL migration `lib/fair-deals-registration.sql` to be run in Supabase SQL Editor first. The Fair Deals HTML signup screens are not yet wired to this endpoint, and production OTP delivery remains disabled until an SMS/WhatsApp provider is configured.
@@ -103,7 +103,7 @@ The mobile auth endpoints, registration endpoint, and token helper are committed
 
 - `POST /api/mobile/auth/otp` now supports both account flows. It returns `flow: "signup"` for a new phone number and `flow: "login"` for an existing account.
 - `POST /api/mobile/auth/verify-otp` re-checks the code. Existing active accounts receive a signed mobile token and profile; new accounts receive a signup verification result. Registration independently verifies the OTP again before creating the account.
-- Mobile API routes allow cross-origin requests from the static Fair Deals front end. No admin cookie or service-role key is exposed to the app.
+- Mobile API routes send `Access-Control-Allow-Origin: *` and support the required preflight methods/headers. These routes do not use cookies; protected operations require the signed Bearer token. No admin cookie or service-role key is exposed to the app.
 - Free test codes are returned only on local development and Vercel Preview. Vercel Production deliberately returns HTTP 503 until real WhatsApp/SMS delivery is configured. Do not enable OTP disclosure in Production.
 - Fair Deals phone and OTP pages now call the API. Driver and passenger signup form submission still needs final wiring and end-to-end testing before the app can create real accounts.
 
@@ -113,3 +113,11 @@ The mobile auth endpoints, registration endpoint, and token helper are committed
 Before testing Fair Deals driver/passenger signup, run the latest complete `lib/fair-deals-registration.sql` in Supabase SQL Editor. It is idempotent and ensures the gender constraint accepts male/female/other, adds the driver front/back vehicle photo columns, and keeps the `driver-media` bucket private. Re-running the file is safe.
 
 The Fair Deals static signup pages now submit multipart forms to `/api/mobile/auth/register`. Driver signup sends the 7 required images; passenger signup sends ID front, ID back, and selfie. Both save the returned mobile token/profile in session storage and route to the success page only after the API confirms account creation.
+
+
+## CORS and OTP reuse hardening
+
+- The mobile API CORS helper is applied to login, OTP request/verification, registration, session lookup, and private media responses, including error responses and OPTIONS preflight.
+- Successful OTP login and registration mark the OTP row as consumed by setting its attempt count to the maximum. The row is retained so the 60-second phone cooldown cannot be bypassed by immediately requesting another code.
+- If registration discovers that the phone was registered concurrently, any uploaded files are removed from private storage before returning the conflict response.
+- CORS is not authentication. The mobile API never accepts an Admin session cookie as proof of identity.
