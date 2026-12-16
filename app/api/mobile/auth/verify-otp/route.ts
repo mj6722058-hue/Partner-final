@@ -37,7 +37,10 @@ export async function POST(req: NextRequest) {
     if ((data.attempts || 0) >= 5) return fail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
 
     if (hashCode(code) !== data.code_hash) {
-      await adminDb().from(table).update({ attempts: (data.attempts || 0) + 1 }).eq('id', data.id)
+
+      const { error: attemptError } = await adminDb().from(table)
+        .update({ attempts: (data.attempts || 0) + 1 }).eq('id', data.id)
+      if (attemptError) throw attemptError
       registerFail(key)
       return fail('OTP ghalat hai', 400)
     }
