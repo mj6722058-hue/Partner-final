@@ -33,6 +33,22 @@ Send:
 - Rejects deleted or blocked accounts, so an Admin block takes effect even while a token is still unexpired.
 - Updates `last_active` for the existing online/offline indicator.
 
+## POST /api/mobile/media
+
+Send the mobile Bearer token in the `Authorization` header and a `multipart/form-data` body with a `file` field.
+
+- Accepts JPEG, PNG, and WEBP images up to 6 MB.
+- Checks the image's file signature, not just the browser-provided MIME type.
+- Stores files in the existing private `driver-media` bucket, under `<role>/<account-id>/...`.
+- Returns the private storage `path`; it does not expose the service-role key or make the bucket public.
+- Re-checks the account status on each request.
+
+## GET /api/mobile/media?path=<path>
+
+Send the same Bearer token. The path must be inside the caller's own role/account folder. Returns a signed URL that expires after five minutes. Other users' paths are rejected.
+
+**Scope:** this upload API is for already authenticated accounts. It does not solve pre-registration document upload or OTP delivery; those remain separate work.
+
 ## Important current limitations
 
 1. These are login/session endpoints for accounts that already have a password in the existing Partner-final tables. They do not create accounts.
