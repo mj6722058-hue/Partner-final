@@ -65,6 +65,18 @@ Request JSON:
 
 The registration endpoint must verify the hashed OTP server-side, enforce expiry and attempt limits, and consume it once. Do not treat the development OTP as real phone verification.
 
+## POST /api/mobile/auth/verify-otp
+
+Request JSON:
+```json
+{ "role": "driver", "countryCode": "+92", "phone": "3001234567", "code": "123456" }
+```
+
+- Checks the latest unexpired OTP in the role-specific OTP table.
+- Rejects after five wrong attempts; wrong attempts are counted in the database.
+- This endpoint is a UI pre-check only. It does not create an account, issue a login token, or consume the OTP.
+- The final registration endpoint must repeat the OTP check and consume the OTP after a successful account insert. Never trust a client-side verified flag or this response alone.
+
 ## Fair Deals driver registration field mapping
 
 The current Fair Deals driver form collects first/last name, gender, ID front/back, selfie with ID, licence front/back, car front/back, vehicle type, brand, model, year, color, and number plate. The existing `drivers` table already stores the identity/document and car brand/model fields, but it does not yet have dedicated columns for vehicle type, year, color, or plate. A separate SQL migration was added at `lib/fair-deals-vehicle-fields.sql` to add those four fields. It has **not** been run against Supabase, and no API currently depends on those columns. Referral code is also collected but has no referral system or database mapping yet.
