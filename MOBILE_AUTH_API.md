@@ -166,3 +166,16 @@ The same `lib/fair-deals-mobile-features.sql` script adds a ride reference to dr
 ## Admin-configurable driver commission
 
 Run `lib/fair-deals-commission.sql` once in Supabase SQL Editor after `lib/fair-deals-mobile-features.sql`. The Admin Settings tab can then save a commission percentage from 0 to 100. When a driver completes a mobile ride, `complete_mobile_ride_with_commission` atomically completes the ride, snapshots the active percentage into `driver_transactions.percent`, deducts the calculated amount from the driver's balance, and removes the ride GPS row. Changing the setting affects future ride completions only; completed rides are not charged again.
+
+## Current integration status (16 December 2026)
+
+This section supersedes older checkpoint notes above where they conflict with the current implementation.
+
+- Admin approval is **not required** for Fair Deals mobile registrations. A successful server-side OTP check followed by registration creates the driver/passenger account with `status: "active"` and returns a signed mobile token.
+- Driver and passenger signup pages save the returned token/profile in localStorage and continue to the matching home page after successful registration.
+- Existing legacy accounts still marked `pending` are automatically changed to `active` after a valid OTP login, password login, or authenticated session check. This does not override an Admin block.
+- Admin approval controls for mobile registration have been removed. Admin can still block/suspend accounts and manage their records.
+- Production OTP sending remains intentionally disabled (HTTP 503) until a real SMS or WhatsApp provider is configured. Free `devCode` is only available in local development and Vercel Preview; it must never be enabled in Production.
+- The mobile APIs, rides, GPS, wallet, ratings, and commission code are present, and the user has confirmed the Supabase setup, features, and commission SQL scripts ran successfully. End-to-end testing of signup, ride lifecycle, GPS, wallet, ratings, and commission is still outstanding.
+- The Fair Deals repository currently contains static HTML pages; it does not yet contain an Android/Capacitor wrapper or APK build configuration.
+- Vercel's latest reported deployment status was blocked by its build-rate limit. GitHub commits are saved independently; the latest changes need a successful Vercel deployment before they are live on the website.
