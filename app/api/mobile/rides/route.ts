@@ -42,14 +42,28 @@ export async function GET(req: NextRequest) {
       ])
       if (availableError) throw availableError
       if (mineError) throw mineError
-      const ids = [...new Set((available || []).map(r => r.passenger_id))]
+      const { data: driverInfo, error: driverInfoError } = await adminDb().from('drivers')
+        .select('vehicle_type').eq('id', identity.sub).maybeSingle()
+      if (driverInfoError) throw driverInfoError
+      const driverType = driverInfo?.vehicle_type || ''
+      const supportsRide = (rideType: string) => {
+        if (!driverType) return true
+        if (rideType === 'bike') return driverType === 'bike'
+        if (rideType === 'rickshaw') return ['rickshaw','loader_rickshaw'].includes(driverType)
+        if (rideType === 'loader' || rideType === 'delivery') return driverType.startsWith('loader_')
+        if (rideType === 'pickup') return ['loader_pickup','loader_shahzore','loader_mazda'].includes(driverType)
+        if (rideType === 'truck') return ['loader_shahzore','loader_mazda'].includes(driverType)
+        return driverType === 'car_all'
+      }
+      const eligibleAvailable = (available || []).filter(r => supportsRide(r.vehicle_type))
+      const ids = [...new Set(eligibleAvailable.map(r => r.passenger_id))]
       let passengers: Record<string, any> = {}
       if (ids.length) {
         const { data, error } = await adminDb().from('passengers').select('id,first_name,last_name,rating,rating_count').in('id', ids)
         if (error) throw error
         passengers = Object.fromEntries((data || []).map(p => [p.id, p]))
       }
-      return mobileJson({ ok: true, available: (available || []).map(r => ({ ...r, passenger: passengers[r.passenger_id] || null })), rides: mine || [] })
+      return mobileJson({ ok: true, available: eligibleAvailable.map(r => ({ ...r, passenger: passengers[r.passenger_id] || null })), rides: mine || [] })
     }
 
     const { data, error } = await adminDb().from('mobile_rides').select('*')
