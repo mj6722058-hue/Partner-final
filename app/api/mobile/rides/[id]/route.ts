@@ -52,21 +52,31 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     }
 
     if (identity.role === 'driver' && ['arrived','started','completed'].includes(action)) {
+      if (action === 'completed') {
+        const { data, error } = await adminDb().rpc('complete_mobile_ride_with_commission', {
+          p_ride_id: id,
+          p_driver_id: identity.sub,
+        })
+        if (error) throw error
+        const result = Array.isArray(data) ? data[0] : data
+        if (!result) return mobileFail('Ride status update nahi ho saka. Pehle wala step complete karein.', 409)
+        return mobileJson({
+          ok: true,
+          ride: result.ride,
+          commissionPercent: Number(result.commission_percent || 0),
+          commissionAmount: Number(result.commission_amount || 0),
+          driverBalance: Number(result.driver_balance || 0),
+        })
+      }
+
       const now = new Date().toISOString()
       const update: Record<string, string> = { status: action, updated_at: now }
       if (action === 'arrived') update.arrived_at = now
       if (action === 'started') update.started_at = now
-      if (action === 'completed') update.completed_at = now
-      const allowedPrevious = action === 'arrived' ? ['accepted'] : action === 'started' ? ['arrived'] : ['started']
       const { data, error } = await adminDb().from('mobile_rides').update(update)
-        .eq('id', id).eq('driver_id', identity.sub).in('status', allowedPrevious).select('*').maybeSingle()
+        .eq('id', id).eq('driver_id', identity.sub).eq('status', 'accepted').select('*').maybeSingle()
       if (error) throw error
       if (!data) return mobileFail('Ride status update nahi ho saka. Pehle wala step complete karein.', 409)
-      if (action === 'completed') {
-        const { error: locationError } = await adminDb().from('mobile_driver_locations')
-          .delete().eq('driver_id', identity.sub).eq('ride_id', id)
-        if (locationError) throw locationError
-      }
       return mobileJson({ ok: true, ride: data })
     }
 
