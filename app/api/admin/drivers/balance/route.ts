@@ -66,3 +66,48 @@ export async function POST(req: NextRequest) {
     return serverError(e)
   }
 }
+
+
+// PATCH { driverId, balance } -> set the driver's current balance directly.
+// A matching adjustment is added to the ledger so the balance history remains auditable.
+export async function PATCH(req: NextRequest) {
+  try {
+    const s = await getSession(req)
+    if (!s) return fail('Login nahi hai', 401)
+    const b = await req.json().catch(() => ({}))
+    const driverId = typeof b.driverId === 'string' ? b.driverId : ''
+    const next = Number(b.balance)
+    if (!driverId) return fail('Driver ID nahi di', 400)
+    if (b.balance === '' || b.balance === null || b.balance === undefined || !Number.isFinite(next) || Math.abs(next) > 10000000) {
+      return fail('Balance ki raqam theek nahi', 400)
+    }
+
+    const { data: drv, error: e1 } = await adminDb().from('drivers').select('balance').eq('id', driverId).maybeSingle()
+    if (e1) throw e1
+    if (!drv) return fail('Driver nahi mila', 404)
+
+    const current = Number(drv.balance || 0)
+    const difference = next - current
+    if (difference !== 0) {
+      const { error: e2 } = await adminDb().from('driver_transactions').insert({
+        driver_id: driverId,
+        ride_detail: 'Manual balance adjustment',
+        percent: 0,
+        amount: Math.abs(difference),
+        type: difference > 0 ? 'credit' : 'debit',
+      })
+      if (e2) throw e2
+      const { error: e3 } = await adminDb().from('drivers').update({ balance: next }).eq('id', driverId)
+      if (e3) throw e3
+    }
+
+    const { data: tx, error: e4 } = await adminDb()
+      .from('driver_transactions').select('id,ride_detail,percent,amount,type,created_at')
+      .eq('driver_id', driverId).order('created_at', { ascending: false }).limit(200)
+    if (e4) throw e4
+
+    return NextResponse.json({ ok: true, balance: next, transactions: tx || [] })
+  } catch (e) {
+    return serverError(e)
+  }
+}
