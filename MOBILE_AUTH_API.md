@@ -121,3 +121,18 @@ The Fair Deals static signup pages now submit multipart forms to `/api/mobile/au
 - Successful OTP login and registration mark the OTP row as consumed by setting its attempt count to the maximum. The row is retained so the 60-second phone cooldown cannot be bypassed by immediately requesting another code.
 - If registration discovers that the phone was registered concurrently, any uploaded files are removed from private storage before returning the conflict response.
 - CORS is not authentication. The mobile API never accepts an Admin session cookie as proof of identity.
+
+
+## Fair Deals ride API (shared database)
+
+Run `lib/fair-deals-mobile-setup.sql` once in Supabase SQL Editor before testing mobile ride booking. This adds the driver vehicle fields required by registration and creates the isolated `mobile_rides` table plus the atomic `accept_mobile_ride` database function. It does not alter the legacy `rides` table.
+
+All endpoints below require the signed mobile Bearer token:
+
+- `GET /api/mobile/rides`: passenger gets their rides and assigned driver; driver gets compatible open requests and their own rides. Driver polling updates `drivers.last_active`.
+- `POST /api/mobile/rides`: passenger creates a ride with pickup/drop labels and optional coordinates, vehicle type, fare and comment.
+- `PATCH /api/mobile/rides`: driver sets availability with `{ "action": "online" }` or `{ "action": "offline" }`.
+- `PATCH /api/mobile/rides/:id`: driver accepts with `{ "action": "accept" }`; driver progresses through `arrived`, `started`, `completed`; passenger may cancel only a still-requested ride.
+- `GET /api/admin/rides`: Admin-session-only list of mobile rides, optionally filtered by status.
+
+Ride acceptance is performed by a single conditional database update, so two drivers cannot claim the same requested ride. The driver feed filters requests against the registered vehicle category. Ride booking, assignment, status progression, Admin listing and live polling are implemented; real-time GPS streaming, payment settlement/commission posting and production OTP delivery remain separate work.
