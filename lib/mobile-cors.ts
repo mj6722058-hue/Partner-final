@@ -5,7 +5,7 @@ import { fail, serverError } from '@/lib/admin-server'
 // cookies; authenticated operations require the signed Bearer token instead.
 function addMobileCors<T extends NextResponse>(response: T): T {
   response.headers.set('Access-Control-Allow-Origin', '*')
-  response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS')
   response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   response.headers.set('Access-Control-Max-Age', '86400')
   return response
