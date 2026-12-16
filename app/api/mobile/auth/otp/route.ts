@@ -14,6 +14,8 @@ const hashCode = (code: string) => createHash('sha256').update(code).digest('hex
 const isDevelopmentOtpAllowed = () =>
   process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview'
 
+export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+
 export async function POST(req: NextRequest) {
   try {
     if (!isDevelopmentOtpAllowed()) {
@@ -39,7 +41,7 @@ export async function POST(req: NextRequest) {
     const { data: existing, error: lookupError } = await adminDb()
       .from(table).select('id').eq('country_code', countryCode).eq('phone', phone).maybeSingle()
     if (lookupError) throw lookupError
-    if (existing) return fail('Is number par pehle se account mojood hai', 409)
+    const flow = existing ? 'login' : 'signup'
 
     const fullPhone = countryCode + phone
     const code = randomInt(0, 1000000).toString().padStart(6, '0')
@@ -56,6 +58,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       devCode: code,
+      flow,
       delivery: 'development',
       expiresInSec: OTP_TTL_MS / 1000,
       notice: 'Yeh sirf testing code hai; phone number ki real verification nahi.',
