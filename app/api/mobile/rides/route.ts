@@ -55,7 +55,16 @@ export async function GET(req: NextRequest) {
     const { data, error } = await adminDb().from('rides').select('*')
       .eq('passenger_id', identity.sub).order('created_at', { ascending: false }).limit(100)
     if (error) throw error
-    return mobileJson({ ok: true, rides: data || [] })
+    const driverIds = [...new Set((data || []).map(r => r.driver_id).filter(Boolean))]
+    let drivers: Record<string, any> = {}
+    if (driverIds.length) {
+      const { data: rows, error: driverError } = await adminDb().from('drivers')
+        .select('id,first_name,last_name,phone,rating,rating_count,car_company,car_name,vehicle_color,vehicle_plate')
+        .in('id', driverIds)
+      if (driverError) throw driverError
+      drivers = Object.fromEntries((rows || []).map(d => [d.id, d]))
+    }
+    return mobileJson({ ok: true, rides: (data || []).map(r => ({ ...r, driver: r.driver_id ? drivers[r.driver_id] || null : null })) })
   } catch (error) {
     return mobileServerError(error)
   }
