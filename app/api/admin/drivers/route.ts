@@ -13,7 +13,7 @@ const validGender = (g: unknown): g is string => g === 'male' || g === 'female' 
 
 const COLS = `id,list_no,first_name,last_name,gender,country_code,phone,username,status,blocked_until,last_active,rating,rating_count,balance,
  selfie_url,id_front_url,id_back_url,lic_front_url,lic_back_url,car_front_url,car_back_url,car_left_url,car_right_url,
- car_company,car_name,car_model,created_at`
+ car_company,car_name,car_model,vehicle_type,vehicle_year,vehicle_color,vehicle_plate,created_at`
 
 const withOnline = (rows: any[]) => rows.map((r) => ({
   ...r,
@@ -94,6 +94,8 @@ export async function POST(req: NextRequest) {
       car_front_url: b.carFrontUrl || null, car_back_url: b.carBackUrl || null,
       car_left_url: b.carLeftUrl || null, car_right_url: b.carRightUrl || null,
       car_company: b.carCompany || null, car_name: b.carName || null, car_model: b.carModel || null,
+      vehicle_type: b.vehicleType || null, vehicle_year: b.vehicleYear ? Number(b.vehicleYear) : null,
+      vehicle_color: b.vehicleColor || null, vehicle_plate: b.vehiclePlate ? String(b.vehiclePlate).trim().toUpperCase() : null,
     }).select('list_no').single()
     if (error) {
       if ((error as any).code === '23505') return fail('Ye phone number pehle se maujood hai', 409)
@@ -133,11 +135,18 @@ export async function PATCH(req: NextRequest) {
     }
     const fieldMap: Record<string, string> = {
       carCompany: 'car_company', carName: 'car_name', carModel: 'car_model',
+      vehicleType: 'vehicle_type', vehicleColor: 'vehicle_color', vehiclePlate: 'vehicle_plate',
       selfieUrl: 'selfie_url', idFrontUrl: 'id_front_url', idBackUrl: 'id_back_url',
       licFrontUrl: 'lic_front_url', licBackUrl: 'lic_back_url',
       carFrontUrl: 'car_front_url', carBackUrl: 'car_back_url', carLeftUrl: 'car_left_url', carRightUrl: 'car_right_url',
     }
+    if (b.vehicleYear !== undefined) {
+      const year = b.vehicleYear === null || b.vehicleYear === '' ? null : Number(b.vehicleYear)
+      if (year !== null && (!Number.isInteger(year) || year < 1960 || year > 2100)) return fail('Vehicle year theek nahi', 400)
+      update.vehicle_year = year
+    }
     for (const [k, col] of Object.entries(fieldMap)) if (b[k] !== undefined) update[col] = b[k] || null
+    if (b.vehiclePlate !== undefined) update.vehicle_plate = b.vehiclePlate ? String(b.vehiclePlate).trim().toUpperCase() : null
     if (Object.keys(update).length === 0) return fail('Kuch change nahi kiya', 400)
 
     const { data, error } = await adminDb().from('drivers').update(update).eq('id', b.id).select('id')
