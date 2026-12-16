@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 import { bearerToken, readMobileToken } from '@/lib/mobile-auth'
 
+import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+export async function OPTIONS() { return mobileOptions() }
 
 export async function GET(req: NextRequest) {
   try {
     const identity = readMobileToken(bearerToken(req.headers.get('authorization')))
-    if (!identity) return fail('Login session expire ya invalid hai', 401)
+    if (!identity) return mobileFail('Login session expire ya invalid hai', 401)
 
     const table = identity.role === 'driver' ? 'drivers' : 'passengers'
     const columns = identity.role === 'driver'
@@ -19,9 +21,9 @@ export async function GET(req: NextRequest) {
     const { data: user, error } = await adminDb().from(table)
       .select(columns).eq('id', identity.sub).maybeSingle()
     if (error) throw error
-    if (!user) return fail('Account nahi mila', 401)
+    if (!user) return mobileFail('Account nahi mila', 401)
 
-    if (user.status === 'pending') return fail('Aap ki registration Admin approval ka intezar kar rahi hai', 403)
+    if (user.status === 'pending') return mobileFail('Aap ki registration Admin approval ka intezar kar rahi hai', 403)
 
     if (user.status === 'blocked') {
       if (user.blocked_until && new Date(user.blocked_until).getTime() <= Date.now()) {
@@ -29,12 +31,12 @@ export async function GET(req: NextRequest) {
           .update({ status: 'active', blocked_until: null }).eq('id', identity.sub)
         if (updateError) throw updateError
       } else {
-        return fail('Aap ka account Admin ne block kiya hua hai', 403)
+        return mobileFail('Aap ka account Admin ne block kiya hua hai', 403)
       }
     }
 
     await adminDb().from(table).update({ last_active: new Date().toISOString() }).eq('id', identity.sub)
-    return NextResponse.json({
+    return mobileJson({
       ok: true,
       user: {
         id: user.id,
@@ -48,6 +50,6 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (error) {
-    return serverError(error)
+    return mobileServerError(error)
   }
 }
