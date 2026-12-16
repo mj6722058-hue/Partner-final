@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { isLocked, registerFail } from '@/lib/admin-crypto'
+import { isLocked } from '@/lib/admin-crypto'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -53,7 +53,6 @@ export async function POST(req: NextRequest) {
     })
     if (insertError) throw insertError
 
-    registerFail(key)
     return NextResponse.json({
       ok: true,
       devCode: code,
