@@ -62,6 +62,11 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
         .eq('id', id).eq('driver_id', identity.sub).in('status', allowedPrevious).select('*').maybeSingle()
       if (error) throw error
       if (!data) return mobileFail('Ride status update nahi ho saka. Pehle wala step complete karein.', 409)
+      if (action === 'completed') {
+        const { error: locationError } = await adminDb().from('mobile_driver_locations')
+          .delete().eq('driver_id', identity.sub).eq('ride_id', id)
+        if (locationError) throw locationError
+      }
       return mobileJson({ ok: true, ride: data })
     }
 
