@@ -917,6 +917,7 @@ return(
 
   <div className="flex gap-3 mt-6 flex-wrap">
    {kind==='driver'&&<button onClick={()=>{close(); openBalance(d)}} className="flex-1 py-3 rounded-full text-sm font-bold bg-white/10 border border-green-400 text-green-200">💰 Balance</button>}
+   {d.status==='pending'&&<button onClick={async()=>{const r=await api(kind==='driver'?'/api/admin/drivers':'/api/admin/passengers','PATCH',{id:d.id,status:'active'}); if(!r.ok){alert(r.data.error||'Approve nahi hua'); return} close(); if(kind==='driver') loadDrivers(); else loadPassengers()}} className="flex-1 py-3 rounded-full text-sm font-bold bg-green-600 text-white">✓ Approve & Activate</button>}
    <button onClick={()=>{close(); if(kind==='driver') openEditDriver(d); else openEditPsg(d)}} className="flex-1 py-3 rounded-full text-sm font-bold bg-white/10 border border-white/30">✏️ Edit</button>
    <button onClick={()=>{if(d.status==='blocked') unblockNow(kind,d); else setBlockPick({kind,item:d})}} className={`flex-1 py-3 rounded-full text-sm font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button>
    <button onClick={()=>{close(); if(kind==='driver') deleteDriver(d); else deletePsg(d)}} className="flex-1 py-3 rounded-full text-sm font-bold bg-gray-900">🗑️ Delete</button>
