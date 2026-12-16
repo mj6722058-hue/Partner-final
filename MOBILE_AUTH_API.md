@@ -98,3 +98,11 @@ A real public signup flow still needs a configured SMS/WhatsApp provider and ser
 
 ## Checkpoint
 The mobile auth endpoints, registration endpoint, and token helper are committed. The registration endpoint's upload-path and validation flow was corrected; Admin driver API now includes the Fair Deals vehicle fields. The mobile login route had malformed escaped newline text; this was corrected in commit `0f56cd9`. A schema-only migration for the extra Fair Deals vehicle fields was added in commit `247807f`; it is not applied to Supabase, and the live Admin API was deliberately left unchanged until that migration is run. No existing website UI or Fair Deals UI was changed. Build/deployment verification remains pending.
+
+## Fair Deals OTP login and cross-origin access
+
+- `POST /api/mobile/auth/otp` now supports both account flows. It returns `flow: "signup"` for a new phone number and `flow: "login"` for an existing account.
+- `POST /api/mobile/auth/verify-otp` re-checks the code. Existing active accounts receive a signed mobile token and profile; new accounts receive a signup verification result. Registration independently verifies the OTP again before creating the account.
+- Mobile API routes allow cross-origin requests from the static Fair Deals front end. No admin cookie or service-role key is exposed to the app.
+- Free test codes are returned only on local development and Vercel Preview. Vercel Production deliberately returns HTTP 503 until real WhatsApp/SMS delivery is configured. Do not enable OTP disclosure in Production.
+- Fair Deals phone and OTP pages now call the API. Driver and passenger signup form submission still needs final wiring and end-to-end testing before the app can create real accounts.
