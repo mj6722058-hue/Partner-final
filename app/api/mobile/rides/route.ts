@@ -108,3 +108,20 @@ export async function POST(req: NextRequest) {
     return mobileServerError(error)
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const identity = await getActiveIdentity(req)
+    if (!identity) return mobileFail('Login invalid hai ya account active nahi', 401)
+    if (identity.role !== 'driver') return mobileFail('Sirf driver availability update kar sakta hai', 403)
+    const body = await req.json().catch(() => ({}))
+    if (body.action !== 'online' && body.action !== 'offline') return mobileFail('Availability action theek nahi', 400)
+    const { error } = await adminDb().from('drivers').update({
+      last_active: body.action === 'online' ? new Date().toISOString() : null,
+    }).eq('id', identity.sub)
+    if (error) throw error
+    return mobileJson({ ok: true, availability: body.action })
+  } catch (error) {
+    return mobileServerError(error)
+  }
+}
