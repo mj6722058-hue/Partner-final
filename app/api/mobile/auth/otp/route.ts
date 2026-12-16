@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { isLocked } from '@/lib/admin-crypto'
+import { isLocked, registerFail } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
 
@@ -46,6 +46,14 @@ export async function POST(req: NextRequest) {
     const flow = existing ? 'login' : 'signup'
 
     const fullPhone = countryCode + phone
+    const { data: previousOtp, error: previousError } = await adminDb().from(otpTable)
+      .select('created_at').eq('phone', fullPhone)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (previousError) throw previousError
+    if (previousOtp && Date.now() - new Date(previousOtp.created_at).getTime() < 60_000) {
+      return mobileFail('Naya OTP mangwane se pehle 60 seconds intezar karein', 429)
+    }
+
     const code = randomInt(0, 1000000).toString().padStart(6, '0')
     const { error: deleteError } = await adminDb().from(otpTable).delete().eq('phone', fullPhone)
     if (deleteError) throw deleteError
@@ -56,6 +64,7 @@ export async function POST(req: NextRequest) {
       expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(),
     })
     if (insertError) throw insertError
+    registerFail(key) // Best-effort per-instance cap: five OTP requests per 15 minutes.
 
     return mobileJson({
       ok: true,
