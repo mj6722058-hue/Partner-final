@@ -140,7 +140,7 @@ Ride acceptance is performed by a single conditional database update, so two dri
 
 ## Live driver GPS
 
-Run `lib/fair-deals-gps.sql` once in Supabase SQL Editor after the main mobile setup migration. It creates the private `mobile_driver_locations` table.
+Run `lib/fair-deals-mobile-features.sql` once in Supabase SQL Editor after the main mobile setup migration. It creates the private `mobile_driver_locations` table and the rating schema/function.
 
 - `POST /api/mobile/location` — driver sends coordinates only for a ride assigned to that driver while its status is accepted, arrived, or started.
 - `GET /api/mobile/location?rideId=...` — only the passenger who booked that ride can retrieve the driver's latest location. Data older than 60 seconds is treated as unavailable.
@@ -156,7 +156,7 @@ Run `lib/fair-deals-gps.sql` once in Supabase SQL Editor after the main mobile s
 
 ## Passenger ratings
 
-Run `lib/fair-deals-ratings.sql` once in Supabase SQL Editor after the main mobile setup and the existing driver schema. It adds a ride reference to driver comments and a database function that prevents duplicate ratings and recalculates the driver's average.
+The same `lib/fair-deals-mobile-features.sql` script adds a ride reference to driver comments and a database function that prevents duplicate ratings and recalculates the driver's average.
 
 - `POST /api/mobile/rides/:id/rating` — passenger-only; accepts a 1–5 star rating and optional comment for their own completed ride.
 - Fair Deals opens `rate-driver.html` after the passenger's ride becomes completed and saves the rating through this endpoint.
