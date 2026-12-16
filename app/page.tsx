@@ -36,6 +36,8 @@ const [tab,setTab]=useState('dashboard')
 const [users,setUsers]=useState<any[]>([])
 const [otps,setOtps]=useState<any[]>([])
 const [rides,setRides]=useState<any[]>([])
+const [mobileRides,setMobileRides]=useState<any[]>([])
+const [rideFilter,setRideFilter]=useState('all')
 const [q,setQ]=useState('')
 const [selected,setSelected]=useState<any>(null)
 const [showModal,setShowModal]=useState(false)
@@ -195,6 +197,13 @@ useEffect(()=>{
  try{(navigator as any).permissions?.query({name:'geolocation'}).then((ps:any)=>{permStatus=ps; if(ps.state==='granted') startGeo(); else if(ps.state==='denied'){gpsRef.current={status:'denied'}; setLocState('denied')}; ps.onchange=()=>{if(ps.state==='granted') startGeo()}}).catch(()=>{})}catch(e){}
  return()=>{clearInterval(i); if(permStatus) permStatus.onchange=null; if(watchRef.current!==null&&typeof navigator!=='undefined'){navigator.geolocation.clearWatch(watchRef.current); watchRef.current=null}}
 },[isLogin,role])
+const loadMobileRides=async()=>{
+ const p=new URLSearchParams()
+ if(rideFilter!=='all') p.set('status',rideFilter)
+ const r=await api('/api/admin/rides?'+p.toString())
+ if(r.ok) setMobileRides(r.data.rides||[])
+}
+useEffect(()=>{if(isLogin&&tab==='rides'){loadMobileRides(); const i=setInterval(loadMobileRides,10000); return()=>clearInterval(i)}},[isLogin,tab,rideFilter])
 const loadDrivers=async()=>{const p=new URLSearchParams(); if(drvSearch.trim()) p.set('search',drvSearch.trim()); if(drvFilter!=='all') p.set('status',drvFilter); const r=await api('/api/admin/drivers?'+p.toString()); if(r.ok) setDrivers(r.data.drivers||[])}
 useEffect(()=>{if(isLogin&&tab==='drivers'){const t=setTimeout(loadDrivers,250); return()=>clearTimeout(t)}},[isLogin,tab,drvSearch,drvFilter])
 const uploadImg=async(blob:Blob,folder:string)=>{const form=new FormData(); form.append('file',blob,'image.jpg'); form.append('folder',folder); const r=await fetch('/api/admin/upload',{method:'POST',body:form}); const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Upload fail'); return d.path as string}
@@ -445,7 +454,7 @@ const filtered=users.filter((u:any)=>(u.name||'').toLowerCase().includes(q.toLow
 const getActiveRide=(user:any)=> rides.find((r:any)=>(r.passenger_phone===user.phone || r.driver_phone===user.phone) && r.status!=='completed' && r.status!=='cancelled') || null
 const getUserRides=(user:any)=> rides.filter((r:any)=>r.passenger_phone===user.phone || r.driver_phone===user.phone)
 
-const tabList=[['dashboard','📊 Dashboard'],['drivers','🚗 Drivers'],['passengers','👤 Passengers'],['live','🗺️ Live Map'],['otp','🔑 OTP Logs'],['docs','📄 Documents'],['settings','⚙️ Settings']]
+const tabList=[['dashboard','📊 Dashboard'],['drivers','🚗 Drivers'],['passengers','👤 Passengers'],['rides','🚕 Rides'],['live','🗺️ Live Map'],['otp','🔑 OTP Logs'],['docs','📄 Documents'],['settings','⚙️ Settings']]
 if(!checked) return <div className="min-h-screen bg-[#f2f3f8]"/>
 if(!isLogin){
 return(
@@ -545,6 +554,13 @@ return(
 </tbody></table>
 {passengers.length===0&&<p className="text-sm text-gray-400 p-4 text-center">Koi passenger nahi mila</p>}
 <p className="text-[11px] text-gray-400 mt-3">Login history, live location aur driver comments passenger app se connect hone ke baad yahan dikhenge.</p>
+</div>)}
+{tab==='rides'&&(<div className="bg-white rounded-2xl border p-4 overflow-x-auto">
+ <div className="flex flex-wrap justify-between items-center gap-3 mb-4"><div><h2 className="font-bold text-lg">Fair Deals — Live Rides</h2><p className="text-xs text-gray-500 mt-1">Mobile app ki real booking aur driver assignment</p></div><div className="flex gap-2"><select value={rideFilter} onChange={e=>setRideFilter(e.target.value)} className="border rounded-full px-3 py-2 text-sm"><option value="all">All Rides</option><option value="requested">Requested</option><option value="accepted">Accepted</option><option value="arrived">Driver Arrived</option><option value="started">In Progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select><button onClick={loadMobileRides} className="bg-black text-white px-4 py-2 rounded-full text-sm font-bold">Refresh</button></div></div>
+ <table className="w-full text-sm min-w-[850px]"><thead className="bg-gray-50 text-xs"><tr><th className="p-3 text-left">Ride</th><th className="p-3 text-left">Passenger</th><th className="p-3 text-left">Driver</th><th className="p-3 text-left">Route</th><th className="p-3 text-left">Vehicle / Fare</th><th className="p-3 text-left">Status / Time</th></tr></thead><tbody>
+ {mobileRides.map((r:any)=><tr key={r.id} className="border-t align-top"><td className="p-3 text-[10px] text-gray-500 font-mono">{r.id.slice(0,8)}</td><td className="p-3"><b>{r.passenger?.first_name||'—'} {r.passenger?.last_name||''}</b><p className="text-xs text-gray-500">{r.passenger?.phone||''}</p></td><td className="p-3">{r.driver?<><b>{r.driver.first_name} {r.driver.last_name}</b><p className="text-xs text-gray-500">{r.driver.phone}</p></>:<span className="text-gray-400">Not assigned</span>}</td><td className="p-3 text-xs"><p>📍 {r.pickup_label}</p><p className="mt-1">🏁 {r.dropoff_label}</p>{r.comment&&<p className="text-gray-400 mt-1">💬 {r.comment}</p>}</td><td className="p-3 text-xs">{r.vehicle_type}<p className="font-bold mt-1">PKR {Number(r.fare).toLocaleString()}</p></td><td className="p-3"><span className={`px-2 py-1 rounded-full text-xs font-bold ${r.status==='completed'?'bg-green-100 text-green-700':r.status==='cancelled'?'bg-red-100 text-red-700':r.status==='requested'?'bg-amber-100 text-amber-700':'bg-blue-100 text-blue-700'}`}>{r.status}</span><p className="text-[10px] text-gray-500 mt-2">{fmt(r.created_at)}</p></td></tr>)}
+ </tbody></table>
+ {mobileRides.length===0&&<p className="text-sm text-gray-400 p-5 text-center">Is filter mein abhi koi ride nahi.</p>}
 </div>)}
 {tab==='live'&&(<div className="bg-white rounded-2xl border p-4 h-[75vh]"><h2 className="font-bold mb-3">Live Map - Route: Driver→A blue, A→B red</h2><iframe className="w-full h-full rounded-xl border" src="https://www.openstreetmap.org/export/embed.html?bbox=71.2%2C33.8%2C71.8%2C34.2&layer=mapnik"></iframe></div>)}
 {tab==='otp'&&(<div className="bg-white rounded-2xl border p-4 overflow-x-auto"><h2 className="font-bold mb-4">OTP Logs</h2><table className="w-full text-sm"><thead className="bg-gray-50"><tr><th className="p-2 text-left">Phone</th><th>OTP</th><th>Time</th></tr></thead><tbody>{otps.map((o:any)=><tr key={o.id} className="border-t"><td className="p-2 font-mono">{o.phone}</td><td className="p-2 font-bold">{o.otp}</td><td className="p-2 text-xs">{new Date(o.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>)}
