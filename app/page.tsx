@@ -271,7 +271,6 @@ const submitDriver=async()=>{
  setDrvDone(true); setDrvStep(5); loadDrivers()
 }
 const toggleDriver=(d:any)=>{if(d.status==='blocked') unblockNow('driver',d); else setBlockPick({kind:'driver',item:d})}
-const approveAccount=async(kind:'driver'|'passenger',item:any)=>{const url=kind==='driver'?'/api/admin/drivers':'/api/admin/passengers'; const r=await api(url,'PATCH',{id:item.id,status:'active'}); if(!r.ok){alert(r.data.error||'Approve nahi hua'); return} if(kind==='driver') loadDrivers(); else loadPassengers()}
 const deleteDriver=async(d:any)=>{if(!confirm('"'+d.first_name+' '+d.last_name+'" ki ID delete karni hai?')) return; const r=await api('/api/admin/drivers','DELETE',{id:d.id}); if(!r.ok) alert(r.data.error||'Delete nahi hui'); loadDrivers()}
 const toggleDriverPass=async(d:any)=>{if(drvShown[d.username]!==undefined){const n={...drvShown}; delete n[d.username]; setDrvShown(n); return} const r=await api('/api/admin/drivers?reveal='+encodeURIComponent(d.username)); if(r.ok) setDrvShown(s=>({...s,[d.username]:r.data.password||''}))}
 const openEditDriver=(d:any)=>{
