@@ -78,6 +78,8 @@ const [psgProfile,setPsgProfile]=useState<any>(null)
 const [blockPick,setBlockPick]=useState<{kind:'driver'|'passenger',item:any}|null>(null)
 const [balanceView,setBalanceView]=useState<{driver:any,balance:number,transactions:any[]|null}|null>(null)
 const [balForm,setBalForm]=useState({rideDetail:'',percent:'',amount:'',type:'debit'})
+const [balanceEditAmount,setBalanceEditAmount]=useState('')
+const [balanceEditBusy,setBalanceEditBusy]=useState(false)
 const [clockTick,setClockTick]=useState(0)
 useEffect(()=>{const i=setInterval(()=>setClockTick(t=>t+1),30000); return()=>clearInterval(i)},[])
 const remainingStr=(iso?:string|null)=>{
@@ -106,6 +108,7 @@ const unblockNow=async(kind:'driver'|'passenger',item:any)=>{
 }
 const openBalance=async(d:any)=>{
  setBalForm({rideDetail:'',percent:'',amount:'',type:'debit'})
+ setBalanceEditAmount(String(Number(d.balance||0)))
  setBalanceView({driver:d,balance:Number(d.balance||0),transactions:null})
  const r=await api('/api/admin/drivers/balance?driverId='+d.id)
  if(r.ok) setBalanceView(v=>v&&v.driver.id===d.id?{...v,balance:Number(r.data.balance||0),transactions:r.data.transactions||[]}:v)
@@ -121,6 +124,18 @@ const addBalanceEntry=async()=>{
  setBalanceView(v=>v?{...v,balance:Number(r.data.balance||0)}:v)
  const r2=await api('/api/admin/drivers/balance?driverId='+balanceView.driver.id)
  if(r2.ok) setBalanceView(v=>v?{...v,transactions:r2.data.transactions||[]}:v)
+ loadDrivers()
+}
+const saveCurrentBalance=async()=>{
+ if(!balanceView) return
+ const amount=Number(balanceEditAmount)
+ if(!Number.isFinite(amount)||Math.abs(amount)>10000000){alert('Balance ki raqam theek nahi'); return}
+ setBalanceEditBusy(true)
+ const r=await api('/api/admin/drivers/balance','PATCH',{driverId:balanceView.driver.id,balance:amount})
+ setBalanceEditBusy(false)
+ if(!r.ok){alert(r.data.error||'Balance update nahi hua'); return}
+ setBalanceView(v=>v?{...v,balance:Number(r.data.balance),transactions:r.data.transactions||v.transactions}:v)
+ setBalanceEditAmount(String(Number(r.data.balance)))
  loadDrivers()
 }
 const [editing,setEditing]=useState('')
@@ -498,7 +513,7 @@ return(
  <td className="p-3 text-center text-xs">⭐ {d.rating||0} <span className="text-gray-400">({d.rating_count||0})</span></td>
  <td className="p-3 text-center"><span className={`px-2 py-1 rounded-full text-xs ${d.status==='blocked'?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}`}>{d.status==='blocked'?'Blocked':'Active'}</span>{d.status==='blocked'&&<p className="text-[10px] text-gray-500 mt-1">{remainingStr(d.blocked_until)}</p>}</td>
  
- <td className="p-3"><div className="flex flex-col items-center gap-2"><div className={`font-bold text-sm whitespace-nowrap ${Number(d.balance||0)<0?'text-red-600':'text-green-700'}`}>Rs {Number(d.balance||0).toLocaleString()}</div><div className="flex gap-2 justify-center flex-wrap"><button onClick={()=>openBalance(d)} className="px-3 py-1 rounded-lg text-xs font-bold border border-green-600 text-green-700">Balance</button><button onClick={()=>openEditDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold border">Edit</button><button onClick={()=>toggleDriver(d)} className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button><button onClick={()=>deleteDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold bg-gray-900 text-white">Delete</button></div></td>
+ <td className="p-3 min-w-[190px]"><div className="flex flex-col items-center gap-2"><div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-center"><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-600">Remaining Balance</p><p className={\`font-extrabold text-base whitespace-nowrap \${Number(d.balance||0)<0?"text-red-600":"text-green-700"}\`}>Rs {Number(d.balance||0).toLocaleString()}</p></div><div className={`font-bold text-sm whitespace-nowrap ${Number(d.balance||0)<0?'text-red-600':'text-green-700'}`}>Rs {Number(d.balance||0).toLocaleString()}</div><div className="flex gap-2 justify-center flex-wrap"><button onClick={()=>openBalance(d)} className="px-3 py-1 rounded-lg text-xs font-bold border border-green-600 text-green-700">Balance</button><button onClick={()=>openEditDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold border">Edit</button><button onClick={()=>toggleDriver(d)} className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button><button onClick={()=>deleteDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold bg-gray-900 text-white">Delete</button></div></td>
 </tr>)}
 </tbody></table>
 {drivers.length===0&&<p className="text-sm text-gray-400 p-4 text-center">Koi driver nahi mila</p>}
@@ -809,7 +824,7 @@ return(
    <div><h3 className="text-xl font-bold">Balance</h3><p className="text-xs text-white/60 mt-1">{balanceView.driver.first_name} {balanceView.driver.last_name} · #{balanceView.driver.list_no}</p></div>
    <button onClick={()=>setBalanceView(null)} className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-sm">✕</button>
   </div>
-  <div className="mt-4 bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Current Balance</p><p className="text-2xl font-bold mt-1">Rs {Number(balanceView.balance||0).toLocaleString()}</p></div>
+  <div className="mt-4 bg-white/10 rounded-xl px-4 py-3"><p className="text-xs text-white/60">Current Balance — Edit kar sakte hain</p><div className="flex gap-2 mt-2"><input type="number" step="0.01" value={balanceEditAmount} onChange={e=>setBalanceEditAmount(e.target.value)} className="min-w-0 flex-1 rounded-lg bg-white/15 border border-white/30 px-3 py-2 text-xl font-bold text-white outline-none"/><button disabled={balanceEditBusy} onClick={saveCurrentBalance} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{balanceEditBusy?'Saving...':'Update'}</button></div><p className="text-[10px] text-white/50 mt-1">Naya amount set karne ke liye raqam likh kar Update dabayein.</p></div>
 
   <p className="text-xs font-bold mt-5">Nai Entry Dalein</p>
   <div className="grid sm:grid-cols-2 gap-3 mt-2">
