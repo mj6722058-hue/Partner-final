@@ -173,7 +173,7 @@ const api=async(url:string,method='GET',body?:any)=>{
 const loadAccounts=async()=>{const r=await api('/api/admin/accounts'); if(r.ok){setAccounts(r.data.accounts||[]); setMain(r.data.main||null); setTracking(r.data.tracking!==false)}}
 const loadCommission=async()=>{const r=await api('/api/admin/commission'); if(r.ok){const n=Number(r.data.commissionPercent||0); setCommissionPercent(n); setCommissionDraft(String(n))}}
 const saveCommission=async()=>{const n=Number(commissionDraft); if(!Number.isFinite(n)||n<0||n>100){alert('Commission 0 se 100 percent ke darmiyan rakhein'); return} setCommissionBusy(true); const r=await api('/api/admin/commission','PATCH',{commissionPercent:n}); setCommissionBusy(false); if(!r.ok){alert(r.data.error||'Commission save nahi hui'); return} setCommissionPercent(Number(r.data.commissionPercent)); setCommissionDraft(String(r.data.commissionPercent)); alert('Commission percentage save ho gayi')}
-useEffect(()=>{if(isLogin&&role==='root'){loadAccounts(); if(tab==='settings'){loadCommission(); const i=setInterval(()=>{loadAccounts(); loadCommission()},15000); return()=>clearInterval(i)}}},[isLogin,role,tab])
+useEffect(()=>{if(isLogin){if(role==='root')loadAccounts(); if(tab==='settings'){loadCommission(); const i=setInterval(()=>{if(role==='root')loadAccounts(); loadCommission()},15000); return()=>clearInterval(i)}}},[isLogin,role,tab])
 const openHistory=async(username:string)=>{setHist({username,rows:null}); const r=await api('/api/admin/sessions?username='+encodeURIComponent(username)+'&limit=20'); setHist({username,rows:r.ok?(r.data.sessions||[]):[]})}
 const openLive=(username:string)=>setLive({username,s:null})
 useEffect(()=>{
