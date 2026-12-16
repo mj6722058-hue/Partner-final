@@ -4,12 +4,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 import { isLocked, registerFail } from '@/lib/admin-crypto'
 
+import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const hashCode = (code: string) => createHash('sha256').update(code).digest('hex')
 
-export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+export async function OPTIONS() { return mobileOptions() }
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,13 +21,13 @@ export async function POST(req: NextRequest) {
     const phone = typeof body.phone === 'string' ? body.phone.replace(/\D/g, '') : ''
     const code = typeof body.code === 'string' ? body.code : ''
 
-    if (role !== 'driver' && role !== 'passenger') return fail('Account type theek nahi', 400)
-    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return fail('Phone number theek nahi', 400)
-    if (!/^\d{6}$/.test(code)) return fail('6 digit OTP likhein', 400)
+    if (role !== 'driver' && role !== 'passenger') return mobileFail('Account type theek nahi', 400)
+    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return mobileFail('Phone number theek nahi', 400)
+    if (!/^\d{6}$/.test(code)) return mobileFail('6 digit OTP likhein', 400)
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     const key = `mobile-otp-verify:${ip}:${role}`
-    if (isLocked(key)) return fail('Bohat zyada ghalat koshishen. 15 minute baad try karein', 429)
+    if (isLocked(key)) return mobileFail('Bohat zyada ghalat koshishen. 15 minute baad try karein', 429)
 
     const table = role === 'driver' ? 'driver_otps' : 'passenger_otps'
     const fullPhone = countryCode + phone
@@ -36,8 +38,8 @@ export async function POST(req: NextRequest) {
       .limit(1)
       .maybeSingle()
     if (error) throw error
-    if (!data || new Date(data.expires_at).getTime() <= Date.now()) return fail('OTP expire ho gaya. Naya code mangwayen.', 400)
-    if ((data.attempts || 0) >= 5) return fail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
+    if (!data || new Date(data.expires_at).getTime() <= Date.now()) return mobileFail('OTP expire ho gaya. Naya code mangwayen.', 400)
+    if ((data.attempts || 0) >= 5) return mobileFail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
 
     if (hashCode(code) !== data.code_hash) {
 
@@ -45,7 +47,7 @@ export async function POST(req: NextRequest) {
         .update({ attempts: (data.attempts || 0) + 1 }).eq('id', data.id)
       if (attemptError) throw attemptError
       registerFail(key)
-      return fail('OTP ghalat hai', 400)
+      return mobileFail('OTP ghalat hai', 400)
     }
 
     const accountTable = role === 'driver' ? 'drivers' : 'passengers'
@@ -55,17 +57,17 @@ export async function POST(req: NextRequest) {
     if (accountError) throw accountError
 
     if (account) {
-      if (account.status === 'pending') return fail('Purana account Admin approval ka intezar kar raha hai', 403)
+      if (account.status === 'pending') return mobileFail('Purana account Admin approval ka intezar kar raha hai', 403)
       if (account.status === 'blocked') {
         if (account.blocked_until && new Date(account.blocked_until).getTime() <= Date.now()) {
           const { error: unblockError } = await adminDb().from(accountTable)
             .update({ status: 'active', blocked_until: null }).eq('id', account.id)
           if (unblockError) throw unblockError
-        } else return fail('Aap ka account Admin ne block kiya hua hai', 403)
+        } else return mobileFail('Aap ka account Admin ne block kiya hua hai', 403)
       }
       await adminDb().from(table).delete().eq('phone', fullPhone)
       const token = createMobileToken(account.id, role as MobileRole)
-      return NextResponse.json({
+      return mobileJson({
         ok: true, verified: true, flow: 'login', token,
         user: { id: account.id, listNo: account.list_no, firstName: account.first_name,
           lastName: account.last_name, role, countryCode: account.country_code,
@@ -74,12 +76,12 @@ export async function POST(req: NextRequest) {
     }
 
     // New account: registration API re-checks this OTP and consumes it after creating the account.
-    return NextResponse.json({
+    return mobileJson({
       ok: true, verified: true, flow: 'signup',
       expiresInSec: Math.max(0, Math.floor((new Date(data.expires_at).getTime() - Date.now()) / 1000)),
       notice: 'OTP code sahi hai. Registration complete kar sakte hain.',
     })
   } catch (error) {
-    return serverError(error)
+    return mobileServerError(error)
   }
 }
