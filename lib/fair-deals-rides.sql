@@ -1,7 +1,7 @@
 -- Fair Deals shared ride engine
 -- Run once in Supabase SQL Editor after drivers.sql, passengers.sql and moderation.sql.
 
-create table if not exists public.rides (
+create table if not exists public.mobile_rides (
   id uuid primary key default gen_random_uuid(),
   passenger_id uuid not null references public.passengers(id) on delete restrict,
   driver_id uuid references public.drivers(id) on delete set null,
@@ -25,16 +25,16 @@ create table if not exists public.rides (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists rides_status_created_idx on public.rides(status, created_at desc);
-create index if not exists rides_passenger_created_idx on public.rides(passenger_id, created_at desc);
-create index if not exists rides_driver_created_idx on public.rides(driver_id, created_at desc);
+create index if not exists rides_status_created_idx on public.mobile_rides(status, created_at desc);
+create index if not exists rides_passenger_created_idx on public.mobile_rides(passenger_id, created_at desc);
+create index if not exists rides_driver_created_idx on public.mobile_rides(driver_id, created_at desc);
 
-alter table public.rides enable row level security;
-revoke all on public.rides from anon, authenticated;
+alter table public.mobile_rides enable row level security;
+revoke all on public.mobile_rides from anon, authenticated;
 
 -- Atomic claim: only one active driver can accept a requested ride.
 create or replace function public.accept_mobile_ride(p_ride_id uuid, p_driver_id uuid)
-returns setof public.rides
+returns setof public.mobile_rides
 language plpgsql
 security definer
 set search_path = public
@@ -48,7 +48,7 @@ begin
   end if;
 
   return query
-  update public.rides
+  update public.mobile_rides
      set driver_id = p_driver_id,
          status = 'accepted',
          accepted_at = now(),
