@@ -111,7 +111,7 @@ const openBalance=async(d:any)=>{
  setBalanceEditAmount(String(Number(d.balance||0)))
  setBalanceView({driver:d,balance:Number(d.balance||0),transactions:null})
  const r=await api('/api/admin/drivers/balance?driverId='+d.id)
- if(r.ok) setBalanceView(v=>v&&v.driver.id===d.id?{...v,balance:Number(r.data.balance||0),transactions:r.data.transactions||[]}:v)
+ if(r.ok){setBalanceEditAmount(String(Number(r.data.balance||0))); setBalanceView(v=>v&&v.driver.id===d.id?{...v,balance:Number(r.data.balance||0),transactions:r.data.transactions||[]}:v)}
 }
 const addBalanceEntry=async()=>{
  if(!balanceView) return
@@ -122,6 +122,7 @@ const addBalanceEntry=async()=>{
  if(!r.ok){alert(r.data.error||'Save nahi hua'); return}
  setBalForm({rideDetail:'',percent:'',amount:'',type:'debit'})
  setBalanceView(v=>v?{...v,balance:Number(r.data.balance||0)}:v)
+ setBalanceEditAmount(String(Number(r.data.balance||0)))
  const r2=await api('/api/admin/drivers/balance?driverId='+balanceView.driver.id)
  if(r2.ok) setBalanceView(v=>v?{...v,transactions:r2.data.transactions||[]}:v)
  loadDrivers()
