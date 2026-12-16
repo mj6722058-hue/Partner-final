@@ -164,8 +164,10 @@ export async function POST(req: NextRequest) {
     }
     accountCreated = true
 
-    // A created account makes this OTP unusable even if cleanup of the OTP row is delayed.
-    await adminDb().from(otpTable).delete().eq('phone', fullPhone)
+    // Keep the row as a short-lived rate-limit record and make the code unusable.
+    const { error: consumeError } = await adminDb().from(otpTable)
+      .update({ attempts: 5 }).eq('id', otpRow.id)
+    if (consumeError) throw consumeError
     return mobileJson({
       ok: true,
       token: createMobileToken(userId, role as MobileRole),
