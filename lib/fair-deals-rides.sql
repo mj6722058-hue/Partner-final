@@ -31,6 +31,7 @@ create index if not exists rides_driver_created_idx on public.mobile_rides(drive
 
 alter table public.mobile_rides enable row level security;
 revoke all on public.mobile_rides from anon, authenticated;
+grant all on public.mobile_rides to service_role;
 
 -- Atomic claim: only one active driver can accept a requested ride.
 create or replace function public.accept_mobile_ride(p_ride_id uuid, p_driver_id uuid)
