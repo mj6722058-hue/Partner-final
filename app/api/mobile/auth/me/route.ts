@@ -19,6 +19,8 @@ export async function GET(req: NextRequest) {
     if (error) throw error
     if (!user) return fail('Account nahi mila', 401)
 
+    if (user.status === 'pending') return fail('Aap ki registration Admin approval ka intezar kar rahi hai', 403)
+
     if (user.status === 'blocked') {
       if (user.blocked_until && new Date(user.blocked_until).getTime() <= Date.now()) {
         const { error: updateError } = await adminDb().from(table)
