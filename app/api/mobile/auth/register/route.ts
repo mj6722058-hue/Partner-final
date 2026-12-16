@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { encryptText, hashPassword } from '@/lib/admin-crypto'
+import { createMobileToken } from '@/lib/mobile-auth'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
       selfie_url: finalPaths.selfie,
       id_front_url: finalPaths.idFront,
       id_back_url: finalPaths.idBack,
-      status: 'pending',
+      status: 'active',
     }
 
     let listNo: number
@@ -175,12 +176,14 @@ export async function POST(req: NextRequest) {
     const { error: consumeError } = await adminDb().from(otpTable)
       .update({ attempts: 5 }).eq('id', otpRow.id)
     if (consumeError) throw consumeError
+    const token = createMobileToken(userId, role)
     return mobileJson({
       ok: true,
-      user: { id: userId, listNo, firstName, lastName, role, countryCode, phone },
+      token,
+      user: { id: userId, listNo, firstName, lastName, role, countryCode, phone, balance: role === 'driver' ? 0 : undefined },
       listNo,
-      status: 'pending',
-      message: 'Registration submit ho gayi hai. Admin approval ke baad account active hoga.',
+      status: 'active',
+      message: 'Account successfully create ho gaya hai. Aap ab login hain.',
     })
   } catch (error) {
     if (!accountCreated && uploaded.length) {
