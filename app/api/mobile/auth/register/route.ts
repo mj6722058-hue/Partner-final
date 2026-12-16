@@ -150,14 +150,22 @@ export async function POST(req: NextRequest) {
         ...vehicle,
       }).select('list_no').single()
       if (error) {
-        if ((error as any).code === '23505') return mobileFail('Ye phone number pehle se registered hai', 409)
+        if ((error as any).code === '23505') {
+          await adminDb().storage.from('driver-media').remove(uploaded)
+          uploaded.length = 0
+          return mobileFail('Ye phone number pehle se registered hai', 409)
+        }
         throw error
       }
       listNo = data.list_no
     } else {
       const { data, error } = await adminDb().from('passengers').insert(common).select('list_no').single()
       if (error) {
-        if ((error as any).code === '23505') return mobileFail('Ye phone number pehle se registered hai', 409)
+        if ((error as any).code === '23505') {
+          await adminDb().storage.from('driver-media').remove(uploaded)
+          uploaded.length = 0
+          return mobileFail('Ye phone number pehle se registered hai', 409)
+        }
         throw error
       }
       listNo = data.list_no
