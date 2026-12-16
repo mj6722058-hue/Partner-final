@@ -4,6 +4,8 @@ import { encryptText, hashPassword } from '@/lib/admin-crypto'
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 
+import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +26,7 @@ function hasValidSignature(type: string, bytes: Buffer) {
   return false
 }
 
-export async function OPTIONS() { return new NextResponse(null, { status: 204 }) }
+export async function OPTIONS() { return mobileOptions() }
 
 export async function POST(req: NextRequest) {
   const uploaded: string[] = []
@@ -39,11 +41,11 @@ export async function POST(req: NextRequest) {
     const lastName = clean(form.get('lastName'))
     const gender = clean(form.get('gender')).toLowerCase()
 
-    if (role !== 'driver' && role !== 'passenger') return fail('Account type theek nahi', 400)
-    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return fail('Phone number theek nahi', 400)
-    if (!/^\d{6}$/.test(code)) return fail('6 digit OTP likhein', 400)
-    if (!validName(firstName) || !validName(lastName)) return fail('Pehla aur aakhri naam likhein', 400)
-    if (!['male', 'female', 'other'].includes(gender)) return fail('Gender chunein', 400)
+    if (role !== 'driver' && role !== 'passenger') return mobileFail('Account type theek nahi', 400)
+    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return mobileFail('Phone number theek nahi', 400)
+    if (!/^\d{6}$/.test(code)) return mobileFail('6 digit OTP likhein', 400)
+    if (!validName(firstName) || !validName(lastName)) return mobileFail('Pehla aur aakhri naam likhein', 400)
+    if (!['male', 'female', 'other'].includes(gender)) return mobileFail('Gender chunein', 400)
 
     const fields = role === 'driver'
       ? ['idFront', 'idBack', 'selfie', 'licFront', 'licBack', 'carFront', 'carBack']
@@ -52,12 +54,12 @@ export async function POST(req: NextRequest) {
     for (const field of fields) {
       const value = form.get(field)
       if (!(value instanceof File) || value.size <= 0 || value.size > MAX_BYTES) {
-        return fail(`${field} ki tasveer missing hai ya 6MB se bari hai`, 400)
+        return mobileFail(`${field} ki tasveer missing hai ya 6MB se bari hai`, 400)
       }
       const ext = TYPES[value.type]
-      if (!ext) return fail('Sirf JPG, PNG ya WEBP tasveerein upload karein', 400)
+      if (!ext) return mobileFail('Sirf JPG, PNG ya WEBP tasveerein upload karein', 400)
       const bytes = Buffer.from(await value.arrayBuffer())
-      if (!hasValidSignature(value.type, bytes)) return fail('Tasveer file valid nahi hai', 400)
+      if (!hasValidSignature(value.type, bytes)) return mobileFail('Tasveer file valid nahi hai', 400)
       files[field] = { file: value, bytes, ext }
     }
 
@@ -70,9 +72,9 @@ export async function POST(req: NextRequest) {
       const model = clean(form.get('model'))
       const color = clean(form.get('vehicleColor'))
       const plate = clean(form.get('vehiclePlate')).toUpperCase()
-      if (!['car_all', 'bike', 'rickshaw', 'loader_rickshaw', 'loader_pickup', 'loader_shahzore', 'loader_mazda'].includes(vehicleType)) return fail('Vehicle type theek nahi', 400)
-      if (!/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1960 || year > 2100) return fail('Vehicle year theek nahi', 400)
-      if (!brand || brand.length > 80 || !model || model.length > 80 || !color || color.length > 40 || !plate || plate.length > 24) return fail('Vehicle ki tamam details likhein', 400)
+      if (!['car_all', 'bike', 'rickshaw', 'loader_rickshaw', 'loader_pickup', 'loader_shahzore', 'loader_mazda'].includes(vehicleType)) return mobileFail('Vehicle type theek nahi', 400)
+      if (!/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1960 || year > 2100) return mobileFail('Vehicle year theek nahi', 400)
+      if (!brand || brand.length > 80 || !model || model.length > 80 || !color || color.length > 40 || !plate || plate.length > 24) return mobileFail('Vehicle ki tamam details likhein', 400)
       vehicle = {
         car_company: brand,
         car_name: model,
@@ -90,19 +92,19 @@ export async function POST(req: NextRequest) {
     const { data: existing, error: existingError } = await adminDb()
       .from(accountTable).select('id').eq('country_code', countryCode).eq('phone', phone).maybeSingle()
     if (existingError) throw existingError
-    if (existing) return fail('Ye phone number pehle se registered hai', 409)
+    if (existing) return mobileFail('Ye phone number pehle se registered hai', 409)
 
     const { data: otpRow, error: otpError } = await adminDb().from(otpTable)
       .select('id,code_hash,attempts,expires_at').eq('phone', fullPhone)
       .order('created_at', { ascending: false }).limit(1).maybeSingle()
     if (otpError) throw otpError
-    if (!otpRow || new Date(otpRow.expires_at).getTime() <= Date.now()) return fail('OTP expire ho gaya. Naya code mangwayen.', 400)
-    if ((otpRow.attempts || 0) >= 5) return fail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
+    if (!otpRow || new Date(otpRow.expires_at).getTime() <= Date.now()) return mobileFail('OTP expire ho gaya. Naya code mangwayen.', 400)
+    if ((otpRow.attempts || 0) >= 5) return mobileFail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
     if (hashCode(code) !== otpRow.code_hash) {
       const { error: attemptError } = await adminDb().from(otpTable)
         .update({ attempts: (otpRow.attempts || 0) + 1 }).eq('id', otpRow.id)
       if (attemptError) throw attemptError
-      return fail('OTP ghalat hai', 400)
+      return mobileFail('OTP ghalat hai', 400)
     }
 
     // A single account folder keeps every private document together.
@@ -148,14 +150,14 @@ export async function POST(req: NextRequest) {
         ...vehicle,
       }).select('list_no').single()
       if (error) {
-        if ((error as any).code === '23505') return fail('Ye phone number pehle se registered hai', 409)
+        if ((error as any).code === '23505') return mobileFail('Ye phone number pehle se registered hai', 409)
         throw error
       }
       listNo = data.list_no
     } else {
       const { data, error } = await adminDb().from('passengers').insert(common).select('list_no').single()
       if (error) {
-        if ((error as any).code === '23505') return fail('Ye phone number pehle se registered hai', 409)
+        if ((error as any).code === '23505') return mobileFail('Ye phone number pehle se registered hai', 409)
         throw error
       }
       listNo = data.list_no
@@ -164,7 +166,7 @@ export async function POST(req: NextRequest) {
 
     // A created account makes this OTP unusable even if cleanup of the OTP row is delayed.
     await adminDb().from(otpTable).delete().eq('phone', fullPhone)
-    return NextResponse.json({
+    return mobileJson({
       ok: true,
       token: createMobileToken(userId, role as MobileRole),
       user: { id: userId, listNo, firstName, lastName, role, countryCode, phone },
@@ -176,6 +178,6 @@ export async function POST(req: NextRequest) {
     if (!accountCreated && uploaded.length) {
       await adminDb().storage.from('driver-media').remove(uploaded)
     }
-    return serverError(error)
+    return mobileServerError(error)
   }
 }
