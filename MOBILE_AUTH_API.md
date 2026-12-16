@@ -59,9 +59,14 @@ The Passenger form collects first/last name, gender, ID front/back, and selfie. 
 
 1. These are login/session endpoints for accounts that already have a password in the existing Partner-final tables. They do not create accounts.
 2. Fair Deals currently uses demo OTP/localStorage and does not collect a login password. The app UI must not be switched to this API until the intended sign-in experience is agreed and wired.
-3. Existing OTP endpoints return the OTP in the HTTP response and no SMS/WhatsApp delivery provider is actually called. They are not suitable for production mobile authentication.
+3. Existing OTP endpoints are not a usable public mobile flow: `/api/admin/drivers/otp` and `/api/admin/passengers/otp` require an Admin session and return `devCode`; `/api/send-whatsapp-otp` returns the OTP in its response and only logs it (it does not call WhatsApp); `/api/verify-whatsapp-otp` verifies a separate legacy `otp_codes` table. Do not connect the Fair Deals app to these endpoints for production. A real provider integration must send the code server-side and verify it without ever returning the OTP to the app.
 4. The Fair Deals driver/passenger signup forms currently only validate fields and navigate to a success page; they do not upload documents or create database rows. A separate secure registration/upload workflow is still required.
 5. No Android/Capacitor wrapper is present in the Fair Deals repository yet.
+
+## OTP security audit
+The existing driver/passenger OTP tables store hashed codes and expire them after five minutes, but their send routes are Admin-session-only and expose a `devCode` for development. The legacy WhatsApp send route uses `Math.random()`, logs the OTP, and returns it to the browser; it does not send a WhatsApp message. The legacy verify route uses a separate `otp_codes` table, so it is not interchangeable with `driver_otps` / `passenger_otps`. No Fair Deals mobile signup route should trust browser localStorage, a client-side `phoneVerified` flag, or an OTP value returned by an API response.
+
+A real public signup flow still needs a configured SMS/WhatsApp provider and server-side credentials. Until that is selected and configured, public OTP sending must remain unavailable rather than pretending a phone number was verified.
 
 ## Checkpoint
 The two mobile auth endpoints and their token helper are committed. The mobile login route had malformed escaped newline text; this was corrected in commit `0f56cd9`. A schema-only migration for the extra Fair Deals vehicle fields was added in commit `247807f`; it is not applied to Supabase, and the live Admin API was deliberately left unchanged until that migration is run. No existing website UI or Fair Deals UI was changed. Build/deployment verification remains pending.
