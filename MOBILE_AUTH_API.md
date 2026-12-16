@@ -63,7 +63,7 @@ Request JSON:
 - The endpoint applies a best-effort per-instance request limit. A persistent distributed rate limiter is still needed before public launch.
 - Both SMS and WhatsApp are planned provider options; neither provider is connected by this temporary endpoint.
 
-The registration endpoint must verify the hashed OTP server-side, enforce expiry and attempt limits, and consume it once. Do not treat the development OTP as real phone verification.
+The registration endpoint must verify the hashed OTP server-side, enforce expiry and attempt limits, and consume it once. Do not treat the development OTP as real phone verification. New Fair Deals mobile registrations will use `status='pending'` and must not be allowed to log in until an Admin approves them. The schema migration `lib/fair-deals-registration.sql` adds this status and the extra vehicle fields; run it in Supabase SQL Editor before deploying the registration endpoint.
 
 ## POST /api/mobile/auth/verify-otp
 
