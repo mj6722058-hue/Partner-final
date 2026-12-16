@@ -36,9 +36,9 @@ export async function GET(req: NextRequest) {
     if (identity.role === 'driver') {
       await adminDb().from('drivers').update({ last_active: new Date().toISOString() }).eq('id', identity.sub)
       const [{ data: available, error: availableError }, { data: mine, error: mineError }] = await Promise.all([
-        adminDb().from('rides').select('id,passenger_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,vehicle_type,fare,comment,status,created_at')
+        adminDb().from('mobile_rides').select('id,passenger_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,vehicle_type,fare,comment,status,created_at')
           .eq('status', 'requested').is('driver_id', null).order('created_at', { ascending: false }).limit(100),
-        adminDb().from('rides').select('*').eq('driver_id', identity.sub).order('created_at', { ascending: false }).limit(100),
+        adminDb().from('mobile_rides').select('*').eq('driver_id', identity.sub).order('created_at', { ascending: false }).limit(100),
       ])
       if (availableError) throw availableError
       if (mineError) throw mineError
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
       return mobileJson({ ok: true, available: (available || []).map(r => ({ ...r, passenger: passengers[r.passenger_id] || null })), rides: mine || [] })
     }
 
-    const { data, error } = await adminDb().from('rides').select('*')
+    const { data, error } = await adminDb().from('mobile_rides').select('*')
       .eq('passenger_id', identity.sub).order('created_at', { ascending: false }).limit(100)
     if (error) throw error
     const driverIds = [...new Set((data || []).map(r => r.driver_id).filter(Boolean))]
@@ -89,10 +89,14 @@ export async function POST(req: NextRequest) {
     const coord = (v: unknown) => v === null || v === undefined || v === '' ? null : Number(v)
     const pickupLat = coord(body.pickupLat), pickupLng = coord(body.pickupLng)
     const dropoffLat = coord(body.dropoffLat), dropoffLng = coord(body.dropoffLng)
-    for (const [v, min, max] of [[pickupLat,-90,90],[dropoffLat,-90,90],[pickupLng,-180,180],[dropoffLng,-180,180]] as number[][]) {
+    const coordinateChecks: Array<[number | null, number, number]> = [
+      [pickupLat, -90, 90], [dropoffLat, -90, 90],
+      [pickupLng, -180, 180], [dropoffLng, -180, 180],
+    ]
+    for (const [v, min, max] of coordinateChecks) {
       if (v !== null && (!Number.isFinite(v) || v < min || v > max)) return mobileFail('Location coordinates theek nahi', 400)
     }
-    const { data, error } = await adminDb().from('rides').insert({
+    const { data, error } = await adminDb().from('mobile_rides').insert({
       passenger_id: identity.sub,
       pickup_label: pickup, pickup_lat: pickupLat, pickup_lng: pickupLng,
       dropoff_label: dropoff, dropoff_lat: dropoffLat, dropoff_lng: dropoffLng,
