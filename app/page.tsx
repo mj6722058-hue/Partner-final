@@ -45,7 +45,7 @@ const [modal,setModal]=useState<null|'create'|'edit'>(null)
 // ---- drivers ----
 const [drivers,setDrivers]=useState<any[]>([])
 const [drvSearch,setDrvSearch]=useState('')
-const [drvFilter,setDrvFilter]=useState<'all'|'active'|'blocked'>('all')
+const [drvFilter,setDrvFilter]=useState<'all'|'pending'|'active'|'blocked'>('all')
 const [drvWiz,setDrvWiz]=useState(false)
 const [drvStep,setDrvStep]=useState(1)
 const [drvForm,setDrvForm]=useState(()=>({firstName:'',lastName:'',gender:'male',countryCode:'+92',phone:'',password:'',confirm:'',
@@ -256,6 +256,7 @@ const submitDriver=async()=>{
  setDrvDone(true); setDrvStep(5); loadDrivers()
 }
 const toggleDriver=(d:any)=>{if(d.status==='blocked') unblockNow('driver',d); else setBlockPick({kind:'driver',item:d})}
+const approveAccount=async(kind:'driver'|'passenger',item:any)=>{const url=kind==='driver'?'/api/admin/drivers':'/api/admin/passengers'; const r=await api(url,'PATCH',{id:item.id,status:'active'}); if(!r.ok){alert(r.data.error||'Approve nahi hua'); return} if(kind==='driver') loadDrivers(); else loadPassengers()}
 const deleteDriver=async(d:any)=>{if(!confirm('"'+d.first_name+' '+d.last_name+'" ki ID delete karni hai?')) return; const r=await api('/api/admin/drivers','DELETE',{id:d.id}); if(!r.ok) alert(r.data.error||'Delete nahi hui'); loadDrivers()}
 const toggleDriverPass=async(d:any)=>{if(drvShown[d.username]!==undefined){const n={...drvShown}; delete n[d.username]; setDrvShown(n); return} const r=await api('/api/admin/drivers?reveal='+encodeURIComponent(d.username)); if(r.ok) setDrvShown(s=>({...s,[d.username]:r.data.password||''}))}
 const openEditDriver=(d:any)=>{
@@ -499,7 +500,7 @@ return(
  <h2 className="font-bold">Drivers</h2>
  <div className="flex flex-wrap gap-2 items-center">
   <input value={drvSearch} onChange={e=>setDrvSearch(e.target.value)} placeholder="List # ya phone se search karein" className="border rounded-full px-4 py-1.5 text-sm w-56"/>
-  <select value={drvFilter} onChange={e=>setDrvFilter(e.target.value as any)} className="border rounded-full px-3 py-1.5 text-sm"><option value="all">Sab</option><option value="active">Active</option><option value="blocked">Blocked</option></select>
+  <select value={drvFilter} onChange={e=>setDrvFilter(e.target.value as any)} className="border rounded-full px-3 py-1.5 text-sm"><option value="all">Sab</option><option value="pending">Pending</option><option value="active">Active</option><option value="blocked">Blocked</option></select>
   <button onClick={openDriverWizard} className="bg-black text-white px-4 py-2 rounded-full text-sm font-bold">＋ Create New ID</button>
  </div>
 </div>
@@ -512,9 +513,9 @@ return(
  <td className="p-3 text-xs">{d.car_company}<br/>{d.car_name} {d.car_model}</td>
  <td className="p-3 text-center"><span className={`inline-flex items-center gap-1 text-xs font-bold ${d.online?'text-green-600':'text-gray-400'}`}><span className={`w-2 h-2 rounded-full ${d.online?'bg-green-500':'bg-gray-300'}`}></span>{d.online?'Online':'Offline'}</span></td>
  <td className="p-3 text-center text-xs">⭐ {d.rating||0} <span className="text-gray-400">({d.rating_count||0})</span></td>
- <td className="p-3 text-center"><span className={`px-2 py-1 rounded-full text-xs ${d.status==='blocked'?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}`}>{d.status==='blocked'?'Blocked':'Active'}</span>{d.status==='blocked'&&<p className="text-[10px] text-gray-500 mt-1">{remainingStr(d.blocked_until)}</p>}</td>
+ <td className="p-3 text-center"><span className={`px-2 py-1 rounded-full text-xs ${d.status==='blocked'?'bg-red-100 text-red-700':d.status==='pending'?'bg-yellow-100 text-yellow-800':'bg-green-100 text-green-700'}`}>{d.status==='blocked'?'Blocked':d.status==='pending'?'Pending approval':'Active'}</span>{d.status==='blocked'&&<p className="text-[10px] text-gray-500 mt-1">{remainingStr(d.blocked_until)}</p></td>
  
- <td className="p-3 min-w-[190px]"><div className="flex flex-col items-center gap-2"><div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-center"><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-600">Remaining Balance</p><p className={`font-extrabold text-base whitespace-nowrap ${Number(d.balance||0)<0?'text-red-600':'text-green-700'}`}>Rs {Number(d.balance||0).toLocaleString()}</p></div><div className="flex gap-2 justify-center flex-wrap"><button onClick={()=>openBalance(d)} className="px-3 py-1 rounded-lg text-xs font-bold border border-green-600 text-green-700">Balance</button><button onClick={()=>openEditDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold border">Edit</button><button onClick={()=>toggleDriver(d)} className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button><button onClick={()=>deleteDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold bg-gray-900 text-white">Delete</button></div></div></td>
+ <td className="p-3 min-w-[190px]"><div className="flex flex-col items-center gap-2"><div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-center"><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-600">Remaining Balance</p><p className={`font-extrabold text-base whitespace-nowrap ${Number(d.balance||0)<0?'text-red-600':'text-green-700'}`}>Rs {Number(d.balance||0).toLocaleString()}</p></div><div className="flex gap-2 justify-center flex-wrap"><button onClick={()=>openBalance(d)} className="px-3 py-1 rounded-lg text-xs font-bold border border-green-600 text-green-700">Balance</button><button onClick={()=>openEditDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold border">Edit</button>{d.status==='pending'&&<button onClick={()=>approveAccount('driver',d)} className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-green-600">Approve</button>}<button onClick={()=>toggleDriver(d)} className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button><button onClick={()=>deleteDriver(d)} className="px-3 py-1 rounded-lg text-xs font-bold bg-gray-900 text-white">Delete</button></div></div></td>
 </tr>)}
 </tbody></table>
 {drivers.length===0&&<p className="text-sm text-gray-400 p-4 text-center">Koi driver nahi mila</p>}
@@ -537,8 +538,8 @@ return(
  <td className="p-3"><div className="flex items-center gap-2"><span className="font-mono text-sm">{psgShown[d.username]!==undefined?psgShown[d.username]:'******'}</span><button onClick={()=>togglePsgPass(d)} className="text-gray-500 hover:text-black"><EyeIcon open={psgShown[d.username]!==undefined}/></button></div></td>
  <td className="p-3 text-center"><span className={`inline-flex items-center gap-1 text-xs font-bold ${d.online?'text-green-600':'text-gray-400'}`}><span className={`w-2 h-2 rounded-full ${d.online?'bg-green-500':'bg-gray-300'}`}></span>{d.online?'Online':'Offline'}</span></td>
  <td className="p-3 text-center text-xs">⭐ {d.rating||0} <span className="text-gray-400">({d.rating_count||0})</span></td>
- <td className="p-3 text-center"><span className={`px-2 py-1 rounded-full text-xs ${d.status==='blocked'?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}`}>{d.status==='blocked'?'Blocked':'Active'}</span>{d.status==='blocked'&&<p className="text-[10px] text-gray-500 mt-1">{remainingStr(d.blocked_until)}</p>}</td>
- <td className="p-3"><div className="flex gap-2 justify-center flex-wrap"><button onClick={()=>openEditPsg(d)} className="px-3 py-1 rounded-lg text-xs font-bold border">Edit</button><button onClick={()=>togglePsg(d)} className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button><button onClick={()=>deletePsg(d)} className="px-3 py-1 rounded-lg text-xs font-bold bg-gray-900 text-white">Delete</button></div></td>
+ <td className="p-3 text-center"><span className={`px-2 py-1 rounded-full text-xs ${d.status==='blocked'?'bg-red-100 text-red-700':d.status==='pending'?'bg-yellow-100 text-yellow-800':'bg-green-100 text-green-700'}`}>{d.status==='blocked'?'Blocked':d.status==='pending'?'Pending approval':'Active'}</span>{d.status==='blocked'&&<p className="text-[10px] text-gray-500 mt-1">{remainingStr(d.blocked_until)}</p></td>
+ <td className="p-3"><div className="flex gap-2 justify-center flex-wrap"><button onClick={()=>openEditPsg(d)} className="px-3 py-1 rounded-lg text-xs font-bold border">Edit</button>{d.status==='pending'&&<button onClick={()=>approveAccount('passenger',d)} className="px-3 py-1 rounded-lg text-xs font-bold text-white bg-green-600">Approve</button>}<button onClick={()=>togglePsg(d)} className={`px-3 py-1 rounded-lg text-xs font-bold text-white ${d.status==='blocked'?'bg-blue-600':'bg-red-600'}`}>{d.status==='blocked'?'Unblock':'Block'}</button><button onClick={()=>deletePsg(d)} className="px-3 py-1 rounded-lg text-xs font-bold bg-gray-900 text-white">Delete</button></div></td>
 </tr>)}
 </tbody></table>
 {passengers.length===0&&<p className="text-sm text-gray-400 p-4 text-center">Koi passenger nahi mila</p>}
