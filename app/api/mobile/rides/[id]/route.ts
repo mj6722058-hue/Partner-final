@@ -73,8 +73,9 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
       const update: Record<string, string> = { status: action, updated_at: now }
       if (action === 'arrived') update.arrived_at = now
       if (action === 'started') update.started_at = now
+      const allowedPrevious = action === 'arrived' ? 'accepted' : 'arrived'
       const { data, error } = await adminDb().from('mobile_rides').update(update)
-        .eq('id', id).eq('driver_id', identity.sub).eq('status', 'accepted').select('*').maybeSingle()
+        .eq('id', id).eq('driver_id', identity.sub).eq('status', allowedPrevious).select('*').maybeSingle()
       if (error) throw error
       if (!data) return mobileFail('Ride status update nahi ho saka. Pehle wala step complete karein.', 409)
       return mobileJson({ ok: true, ride: data })
