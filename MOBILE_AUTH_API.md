@@ -106,3 +106,10 @@ The mobile auth endpoints, registration endpoint, and token helper are committed
 - Mobile API routes allow cross-origin requests from the static Fair Deals front end. No admin cookie or service-role key is exposed to the app.
 - Free test codes are returned only on local development and Vercel Preview. Vercel Production deliberately returns HTTP 503 until real WhatsApp/SMS delivery is configured. Do not enable OTP disclosure in Production.
 - Fair Deals phone and OTP pages now call the API. Driver and passenger signup form submission still needs final wiring and end-to-end testing before the app can create real accounts.
+
+
+## Latest registration schema update
+
+Before testing Fair Deals driver/passenger signup, run the latest complete `lib/fair-deals-registration.sql` in Supabase SQL Editor. It is idempotent and ensures the gender constraint accepts male/female/other, adds the driver front/back vehicle photo columns, and keeps the `driver-media` bucket private. Re-running the file is safe.
+
+The Fair Deals static signup pages now submit multipart forms to `/api/mobile/auth/register`. Driver signup sends the 7 required images; passenger signup sends ID front, ID back, and selfie. Both save the returned mobile token/profile in session storage and route to the success page only after the API confirms account creation.
