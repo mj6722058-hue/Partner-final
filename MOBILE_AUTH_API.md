@@ -194,3 +194,12 @@ This section supersedes older checkpoint notes above where they conflict with th
 - The mobile APIs, rides, GPS, wallet, ratings, and commission code are present, and the user has confirmed the Supabase setup, features, and commission SQL scripts ran successfully. End-to-end testing of signup, ride lifecycle, GPS, wallet, ratings, and commission is still outstanding.
 - The Fair Deals repository currently contains static HTML pages; it does not yet contain an Android/Capacitor wrapper or APK build configuration.
 - Vercel's latest reported deployment status was blocked by its build-rate limit. GitHub commits are saved independently; the latest changes need a successful Vercel deployment before they are live on the website.
+
+
+## Admin panel cleanup and privilege boundaries
+
+- Legacy `/admin/dashboard`, `/admin/drivers`, `/admin/rides`, and `/admin/settings` pages contained hard-coded demo data or non-functional controls. They now redirect to the live Admin panel at `/` so demo records cannot be mistaken for real platform data.
+- Revealing a driver's or passenger's stored password is restricted to the main Admin session.
+- Manual driver balance ledger entries and direct balance edits are restricted to the main Admin session. Reading a driver's balance/history remains available to authenticated Admin accounts.
+- Changing the platform commission percentage is restricted to the main Admin session.
+
