@@ -9,7 +9,7 @@ import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const MAX_BYTES = 6 * 1024 * 1024
+const MAX_BYTES = 4 * 1024 * 1024
 const TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
   const uploaded: string[] = []
   let accountCreated = false
   try {
+    const contentLength = Number(req.headers.get('content-length') || 0)
+    if (contentLength > 4 * 1024 * 1024) return mobileFail('Registration upload 4MB se zyada hai. Tasveerein compress karein.', 413)
     const form = await req.formData()
     const role = clean(form.get('role'))
     const countryCode = clean(form.get('countryCode'))
