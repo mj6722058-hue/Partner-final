@@ -1,5 +1,17 @@
 # Fair Deals mobile authentication API
 
+## Authoritative database migration order (17 December 2026)
+
+This section is the current source of truth; older checkpoint paragraphs above that conflict with it are historical notes.
+
+1. Ensure the existing Partner database schema is present first: `drivers.sql`, `passengers.sql`, `moderation.sql`, and the existing `driver_comments` / `driver_transactions` tables used by the features.
+2. Run `lib/fair-deals-mobile-setup.sql`. It adds Fair Deals vehicle and registration fields, the private `driver-media` bucket, the `mobile_rides` table and atomic ride-accept function. It ALSO creates the private `mobile_driver_locations` GPS table.
+3. Run `lib/fair-deals-mobile-features.sql`. It creates the ratings schema and `rate_mobile_ride` function. Its GPS table/index/RLS statements repeat the setup migration and are safe because they use `IF NOT EXISTS`; do not run `lib/fair-deals-gps.sql` separately, as that file is an older standalone duplicate of the same GPS setup.
+4. Run `lib/fair-deals-commission.sql` after the mobile-features script. It creates commission settings and the atomic completion/ledger function.
+5. Run `lib/fair-deals-otp-rate-limit.sql` before using the latest OTP send/verify routes. This is a separate migration; do not assume it was applied just because the ride/GPS/commission migrations were applied.
+
+The user previously confirmed that steps 2–4 were run successfully in Supabase. The execution state of step 5 is not independently verified in this repository. The OTP routes call `consume_mobile_rate_limit` and fail closed if that function is missing. No database connector is available in this workflow to inspect the live Supabase schema directly.
+
 These endpoints are part of the Fair Deals ↔ Partner-final integration.
 
 ## POST /api/mobile/auth/login
