@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
 
     const reveal = req.nextUrl.searchParams.get('reveal')
     if (reveal) {
+      if (s.r !== 'root') return fail('Sirf main admin password dekh sakta hai', 403)
       const { data, error } = await adminDb().from('passengers').select('password_enc').eq('username', reveal).maybeSingle()
       if (error) throw error
       if (!data) return fail('ID nahi mili', 404)
