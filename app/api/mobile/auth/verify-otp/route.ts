@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) return mobileFail('Phone number theek nahi', 400)
     if (!/^\d{6}$/.test(code)) return mobileFail('6 digit OTP likhein', 400)
 
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const ip = req.headers.get('x-real-ip')?.trim() || req.headers.get('x-forwarded-for')?.split(',').pop()?.trim() || 'unknown'
     const db = adminDb()
     const ipKey = hashMobileOtp(`otp-verify-ip:${ip}:${role}`)
     const { data: ipAllowed, error: ipLimitError } = await db.rpc('consume_mobile_rate_limit', {
