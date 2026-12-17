@@ -1,7 +1,7 @@
 import { randomInt } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { hashMobileOtp, isLocked, registerFail } from '@/lib/admin-crypto'
+import { adminDb } from '@/lib/admin-server'
+import { hashMobileOtp } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
 
@@ -34,8 +34,20 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-    const key = `mobile-otp:${ip}:${role}`
-    if (isLocked(key)) return mobileFail('Bohat zyada koshishen. 15 minute baad dobara try karein', 429)
+    const db = db
+    const ipKey = hashMobileOtp(`otp-send-ip:${ip}:${role}`)
+    const { data: ipAllowed, error: ipLimitError } = await db.rpc('consume_mobile_rate_limit', {
+      p_key_hash: ipKey, p_max_hits: 5, p_window_seconds: 900,
+    })
+    if (ipLimitError) throw ipLimitError
+    if (ipAllowed !== true) return mobileFail('Bohat zyada OTP requests. 15 minute baad dobara try karein', 429)
+
+    const phoneKey = hashMobileOtp(`otp-send-phone:${role}:${countryCode}${phone}`)
+    const { data: phoneAllowed, error: phoneLimitError } = await db.rpc('consume_mobile_rate_limit', {
+      p_key_hash: phoneKey, p_max_hits: 5, p_window_seconds: 900,
+    })
+    if (phoneLimitError) throw phoneLimitError
+    if (phoneAllowed !== true) return mobileFail('Is number par bohat zyada OTP requests ho chuki hain. 15 minute baad try karein', 429)
 
     const table = role === 'driver' ? 'drivers' : 'passengers'
     const otpTable = role === 'driver' ? 'driver_otps' : 'passenger_otps'
@@ -63,7 +75,6 @@ export async function POST(req: NextRequest) {
       expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(),
     })
     if (insertError) throw insertError
-    registerFail(key) // Best-effort per-instance cap: five OTP requests per 15 minutes.
 
     return mobileJson({
       ok: true,
