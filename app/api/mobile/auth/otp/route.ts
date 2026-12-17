@@ -1,7 +1,7 @@
-import { createHash, randomInt } from 'crypto'
+import { randomInt } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { isLocked, registerFail } from '@/lib/admin-crypto'
+import { hashMobileOtp, isLocked, registerFail } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
 
@@ -9,7 +9,6 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const OTP_TTL_MS = 5 * 60 * 1000
-const hashCode = (code: string) => createHash('sha256').update(code).digest('hex')
 
 // Free test OTP is deliberately limited to local development and Vercel Preview.
 // Production must use a real SMS/WhatsApp provider; it never returns an OTP.
@@ -59,7 +58,7 @@ export async function POST(req: NextRequest) {
     if (deleteError) throw deleteError
     const { error: insertError } = await adminDb().from(otpTable).insert({
       phone: fullPhone,
-      code_hash: hashCode(code),
+      code_hash: hashMobileOtp(code),
       attempts: 0,
       expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(),
     })
