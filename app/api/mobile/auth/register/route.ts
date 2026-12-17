@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       const color = clean(form.get('vehicleColor'))
       const plate = clean(form.get('vehiclePlate')).toUpperCase()
       if (!['car_all', 'bike', 'rickshaw', 'loader_rickshaw', 'loader_pickup', 'loader_shahzore', 'loader_mazda'].includes(vehicleType)) return mobileFail('Vehicle type theek nahi', 400)
-      if (!/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1960 || year > 2100) return mobileFail('Vehicle year theek nahi', 400)
+      if (!/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1960 || year > new Date().getFullYear()) return mobileFail('Vehicle year theek nahi', 400)
       if (!brand || brand.length > 80 || !model || model.length > 80 || !color || color.length > 40 || !plate || plate.length > 24) return mobileFail('Vehicle ki tamam details likhein', 400)
       vehicle = {
         car_company: brand,
