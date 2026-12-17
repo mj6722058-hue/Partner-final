@@ -236,12 +236,7 @@ const imgSrc=(path:string)=>{
  const expiresAt=drvPreviewExpiry[path]
  // Locally uploaded preview URLs have no expiry; signed server URLs refresh before their 5-minute expiry.
  if(cached && (!expiresAt || expiresAt>Date.now())) return cached
- if(cached && expiresAt && expiresAt<=Date.now()){
-  delete drvPreviewExpiry[path]
-  setDrvPreviewExpiry(p=>{const next={...p}; delete next[path]; return next})
-  delete drvPreview[path]
-  setDrvPreview(p=>{const next={...p}; delete next[path]; return next})
- }
+ // Expired signed URLs are not reused; request a fresh URL below.
  if(!fetchingMedia.current.has(path)){
   fetchingMedia.current.add(path)
   api('/api/admin/drivers/media?path='+encodeURIComponent(path))
