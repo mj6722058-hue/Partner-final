@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-    const db = db
+    const db = adminDb()
     const ipKey = hashMobileOtp(`otp-send-ip:${ip}:${role}`)
     const { data: ipAllowed, error: ipLimitError } = await db.rpc('consume_mobile_rate_limit', {
       p_key_hash: ipKey, p_max_hits: 5, p_window_seconds: 900,
@@ -51,13 +51,13 @@ export async function POST(req: NextRequest) {
 
     const table = role === 'driver' ? 'drivers' : 'passengers'
     const otpTable = role === 'driver' ? 'driver_otps' : 'passenger_otps'
-    const { data: existing, error: lookupError } = await adminDb()
+    const { data: existing, error: lookupError } = await db
       .from(table).select('id').eq('country_code', countryCode).eq('phone', phone).maybeSingle()
     if (lookupError) throw lookupError
     const flow = existing ? 'login' : 'signup'
 
     const fullPhone = countryCode + phone
-    const { data: previousOtp, error: previousError } = await adminDb().from(otpTable)
+    const { data: previousOtp, error: previousError } = await db.from(otpTable)
       .select('created_at').eq('phone', fullPhone)
       .order('created_at', { ascending: false }).limit(1).maybeSingle()
     if (previousError) throw previousError
