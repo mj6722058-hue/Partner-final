@@ -91,6 +91,15 @@ The Passenger form collects first/last name, gender, ID front/back, and selfie. 
 4. The secure server registration endpoint is now implemented, but the Fair Deals driver/passenger signup forms still only validate fields and navigate to a success page; front-end wiring and end-to-end testing remain.
 5. No Android/Capacitor wrapper is present in the Fair Deals repository yet.
 
+## Persistent OTP rate limiting
+
+- New migration: `lib/fair-deals-otp-rate-limit.sql`. Run it in Supabase SQL Editor before deploying the latest OTP route changes.
+- OTP requests are limited in the database to 5 per 15 minutes per IP/role and per phone/role; the existing 60-second phone cooldown remains.
+- OTP verification is limited to 10 per 15 minutes per IP/role and per phone/role. The database function uses atomic upserts, so limits are shared across serverless instances rather than held only in memory.
+- Rate-limit keys are HMACed with the server-only `ADMIN_SECRET`; raw phone numbers and IP addresses are not stored in this limiter table.
+- If the migration has not been run, the rate-limited endpoints fail closed with a server error rather than silently reverting to weaker in-memory limits. Production OTP sending remains disabled until a real provider is connected.
+- Optional cleanup SQL is included at the bottom of the migration to delete stale limiter rows.
+
 ## OTP database hash hardening
 
 - OTP codes are now stored as HMAC-SHA256 values using a key derived from the server-only `ADMIN_SECRET` and a dedicated `mobile-otp` purpose label. A database-only leak cannot be used to test all one million six-digit codes without the server secret.
