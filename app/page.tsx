@@ -61,6 +61,7 @@ const [drvBusy,setDrvBusy]=useState(false)
 const [drvEditId,setDrvEditId]=useState('')
 const [drvShown,setDrvShown]=useState<Record<string,string>>({})
 const [drvPreview,setDrvPreview]=useState<Record<string,string>>({})
+const [drvPreviewExpiry,setDrvPreviewExpiry]=useState<Record<string,number>>({})
 const [drvDone,setDrvDone]=useState(false)
 // ---- passengers ----
 const [passengers,setPassengers]=useState<any[]>([])
@@ -231,10 +232,21 @@ const pickImage=(field:string,folder:string)=>async(e:any)=>{
 const fetchingMedia=useRef<Set<string>>(new Set())
 const imgSrc=(path:string)=>{
  if(!path) return ''
- if(drvPreview[path]) return drvPreview[path]
+ const cached=drvPreview[path]
+ const expiresAt=drvPreviewExpiry[path]
+ // Locally uploaded preview URLs have no expiry; signed server URLs refresh before their 5-minute expiry.
+ if(cached && (!expiresAt || expiresAt>Date.now())) return cached
+ if(cached && expiresAt && expiresAt<=Date.now()){
+  delete drvPreviewExpiry[path]
+  setDrvPreviewExpiry(p=>{const next={...p}; delete next[path]; return next})
+  delete drvPreview[path]
+  setDrvPreview(p=>{const next={...p}; delete next[path]; return next})
+ }
  if(!fetchingMedia.current.has(path)){
   fetchingMedia.current.add(path)
-  api('/api/admin/drivers/media?path='+encodeURIComponent(path)).then(r=>{if(r.ok) setDrvPreview(p=>({...p,[path]:r.data.url}))}).finally(()=>fetchingMedia.current.delete(path))
+  api('/api/admin/drivers/media?path='+encodeURIComponent(path))
+   .then(r=>{if(r.ok&&r.data.url){setDrvPreview(p=>({...p,[path]:r.data.url})); setDrvPreviewExpiry(p=>({...p,[path]:Date.now()+240000}))}})
+   .finally(()=>fetchingMedia.current.delete(path))
  }
  return ''
 }
