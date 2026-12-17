@@ -49,10 +49,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}))
     const role = body.role
     const countryCode = typeof body.countryCode === 'string' ? body.countryCode.trim() : ''
-    const phone = typeof body.phone === 'string' ? body.phone.replace(/\\D/g, '') : ''
+    const phone = typeof body.phone === 'string' ? body.phone.replace(/\D/g, '') : ''
 
     if (role !== 'driver' && role !== 'passenger') return mobileFail('Account type theek nahi', 400)
-    if (!/^\\+\\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) {
+    if (!/^\+\d{1,4}$/.test(countryCode) || phone.length < 6 || phone.length > 15) {
       return mobileFail('Phone number theek nahi', 400)
     }
 
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      await sendProductionOtp(fullPhone.replace(/\\D/g, ''), code)
+      await sendProductionOtp(fullPhone.replace(/\D/g, ''), code)
     } catch (providerError) {
       await db.from(otpTable).delete().eq('phone', fullPhone)
       if (providerError instanceof Error && providerError.message === 'OTP_PROVIDER_NOT_CONFIGURED') {
