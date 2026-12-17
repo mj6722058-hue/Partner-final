@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
     let drivers: Record<string, any> = {}
     if (driverIds.length) {
       const { data: rows, error: driverError } = await adminDb().from('drivers')
-        .select('id,first_name,last_name,phone,rating,rating_count,car_company,car_name,vehicle_color,vehicle_plate')
+        .select('id,first_name,last_name,country_code,phone,rating,rating_count,car_company,car_name,vehicle_color,vehicle_plate')
         .in('id', driverIds)
       if (driverError) throw driverError
       drivers = Object.fromEntries((rows || []).map(d => [d.id, d]))
