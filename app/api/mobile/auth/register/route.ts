@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     for (const field of fields) {
       const value = form.get(field)
       if (!(value instanceof File) || value.size <= 0 || value.size > MAX_BYTES) {
-        return mobileFail(`${field} ki tasveer missing hai ya 6MB se bari hai`, 400)
+        return mobileFail(`${field} ki tasveer missing hai ya 4MB se bari hai`, 400)
       }
       const ext = TYPES[value.type]
       if (!ext) return mobileFail('Sirf JPG, PNG ya WEBP tasveerein upload karein', 400)
