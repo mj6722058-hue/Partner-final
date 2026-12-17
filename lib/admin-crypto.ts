@@ -16,6 +16,11 @@ const secret = () => {
 }
 const derive = (label: string) => createHmac('sha256', secret()).update(label).digest()
 
+// Keyed OTP hashing prevents an attacker with a database-only leak from brute-forcing six-digit codes.
+export function hashMobileOtp(code: string) {
+  return createHmac('sha256', derive('mobile-otp')).update(code).digest('hex')
+}
+
 export function safeEqual(a: string, b: string) {
   const ha = createHash('sha256').update(a).digest()
   const hb = createHash('sha256').update(b).digest()
