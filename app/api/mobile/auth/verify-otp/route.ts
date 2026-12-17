@@ -2,7 +2,7 @@
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { clearFails, hashMobileOtp, isLocked, registerFail } from '@/lib/admin-crypto'
+import { hashMobileOtp } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
 
@@ -25,12 +25,24 @@ export async function POST(req: NextRequest) {
     if (!/^\d{6}$/.test(code)) return mobileFail('6 digit OTP likhein', 400)
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-    const key = `mobile-otp-verify:${ip}:${role}`
-    if (isLocked(key)) return mobileFail('Bohat zyada ghalat koshishen. 15 minute baad try karein', 429)
+    const db = adminDb()
+    const ipKey = hashMobileOtp(`otp-verify-ip:${ip}:${role}`)
+    const { data: ipAllowed, error: ipLimitError } = await db.rpc('consume_mobile_rate_limit', {
+      p_key_hash: ipKey, p_max_hits: 10, p_window_seconds: 900,
+    })
+    if (ipLimitError) throw ipLimitError
+    if (ipAllowed !== true) return mobileFail('Bohat zyada OTP verification attempts. 15 minute baad try karein', 429)
+
+    const phoneKey = hashMobileOtp(`otp-verify-phone:${role}:${countryCode}${phone}`)
+    const { data: phoneAllowed, error: phoneLimitError } = await db.rpc('consume_mobile_rate_limit', {
+      p_key_hash: phoneKey, p_max_hits: 10, p_window_seconds: 900,
+    })
+    if (phoneLimitError) throw phoneLimitError
+    if (phoneAllowed !== true) return mobileFail('Is number par bohat zyada verification attempts ho chuki hain. 15 minute baad try karein', 429)
 
     const table = role === 'driver' ? 'driver_otps' : 'passenger_otps'
     const fullPhone = countryCode + phone
-    const { data, error } = await adminDb().from(table)
+    const { data, error } = await db.from(table)
       .select('id,code_hash,attempts,expires_at')
       .eq('phone', fullPhone)
       .order('created_at', { ascending: false })
@@ -72,7 +84,6 @@ export async function POST(req: NextRequest) {
       const { error: consumeError } = await adminDb().from(table)
         .update({ attempts: 5 }).eq('id', data.id)
       if (consumeError) throw consumeError
-      clearFails(key)
       const token = createMobileToken(account.id, role as MobileRole)
       return mobileJson({
         ok: true, verified: true, flow: 'login', token,
