@@ -27,6 +27,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const session = await getSession(req)
     if (!session) return fail('Login nahi hai', 401)
+    if (session.r !== 'root') return fail('Sirf main admin commission change kar sakta hai', 403)
     const body = await req.json().catch(() => ({}))
     const percent = Number(body.commissionPercent)
     if (body.commissionPercent === '' || !Number.isFinite(percent) || percent < 0 || percent > 100) {
