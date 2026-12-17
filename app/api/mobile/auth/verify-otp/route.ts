@@ -1,15 +1,14 @@
-import { createHash } from 'crypto'
+
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
-import { clearFails, isLocked, registerFail } from '@/lib/admin-crypto'
+import { clearFails, hashMobileOtp, isLocked, registerFail } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const hashCode = (code: string) => createHash('sha256').update(code).digest('hex')
 
 export async function OPTIONS() { return mobileOptions() }
 
@@ -41,7 +40,7 @@ export async function POST(req: NextRequest) {
     if (!data || new Date(data.expires_at).getTime() <= Date.now()) return mobileFail('OTP expire ho gaya. Naya code mangwayen.', 400)
     if ((data.attempts || 0) >= 5) return mobileFail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
 
-    if (hashCode(code) !== data.code_hash) {
+    if (hashMobileOtp(code) !== data.code_hash) {
 
       const { error: attemptError } = await adminDb().from(table)
         .update({ attempts: (data.attempts || 0) + 1 }).eq('id', data.id)
