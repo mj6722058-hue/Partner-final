@@ -91,6 +91,12 @@ The Passenger form collects first/last name, gender, ID front/back, and selfie. 
 4. The secure server registration endpoint is now implemented, but the Fair Deals driver/passenger signup forms still only validate fields and navigate to a success page; front-end wiring and end-to-end testing remain.
 5. No Android/Capacitor wrapper is present in the Fair Deals repository yet.
 
+## OTP database hash hardening
+
+- OTP codes are now stored as HMAC-SHA256 values using a key derived from the server-only `ADMIN_SECRET` and a dedicated `mobile-otp` purpose label. A database-only leak cannot be used to test all one million six-digit codes without the server secret.
+- OTP creation, pre-verification, and final registration all use the same keyed hash helper. Existing OTP rows created before this change will not verify; users must request a fresh code after deployment.
+- This does not replace production SMS/WhatsApp delivery or a persistent distributed rate limiter.
+
 ## OTP security audit
 The existing driver/passenger OTP tables store hashed codes and expire them after five minutes, but their send routes are Admin-session-only and expose a `devCode` for development. The legacy WhatsApp send and verify routes are disabled (HTTP 410); the old sender used `Math.random()`, logged the OTP, and returned it to the browser without sending WhatsApp. The old verifier used a separate `otp_codes` table. No Fair Deals mobile signup route should trust browser localStorage, a client-side `phoneVerified` flag, or an OTP value returned by an API response.
 
