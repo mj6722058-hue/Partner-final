@@ -1,6 +1,6 @@
-import { createHash, randomBytes, randomUUID } from 'crypto'
+import { randomBytes, randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { encryptText, hashPassword } from '@/lib/admin-crypto'
+import { encryptText, hashMobileOtp, hashPassword } from '@/lib/admin-crypto'
 import { createMobileToken } from '@/lib/mobile-auth'
 import { adminDb, fail, serverError } from '@/lib/admin-server'
 
@@ -15,7 +15,6 @@ const TYPES: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
 }
-const hashCode = (code: string) => createHash('sha256').update(code).digest('hex')
 const clean = (v: FormDataEntryValue | null) => typeof v === 'string' ? v.trim() : ''
 const validName = (v: string) => v.length >= 1 && v.length <= 60
 
@@ -102,7 +101,7 @@ export async function POST(req: NextRequest) {
     if (otpError) throw otpError
     if (!otpRow || new Date(otpRow.expires_at).getTime() <= Date.now()) return mobileFail('OTP expire ho gaya. Naya code mangwayen.', 400)
     if ((otpRow.attempts || 0) >= 5) return mobileFail('OTP ki 5 ghalat koshishen ho chuki hain. Naya code mangwayen.', 429)
-    if (hashCode(code) !== otpRow.code_hash) {
+    if (hashMobileOtp(code) !== otpRow.code_hash) {
       const { error: attemptError } = await adminDb().from(otpTable)
         .update({ attempts: (otpRow.attempts || 0) + 1 }).eq('id', otpRow.id)
       if (attemptError) throw attemptError
