@@ -1,7 +1,7 @@
 
 import { createMobileToken, MobileRole } from '@/lib/mobile-auth'
 import { NextRequest, NextResponse } from 'next/server'
-import { adminDb, fail, serverError } from '@/lib/admin-server'
+import { adminDb } from '@/lib/admin-server'
 import { hashMobileOtp } from '@/lib/admin-crypto'
 
 import { mobileFail, mobileJson, mobileOptions, mobileServerError } from '@/lib/mobile-cors'
@@ -54,10 +54,9 @@ export async function POST(req: NextRequest) {
 
     if (hashMobileOtp(code) !== data.code_hash) {
 
-      const { error: attemptError } = await adminDb().from(table)
+      const { error: attemptError } = await db.from(table)
         .update({ attempts: (data.attempts || 0) + 1 }).eq('id', data.id)
       if (attemptError) throw attemptError
-      registerFail(key)
       return mobileFail('OTP ghalat hai', 400)
     }
 
@@ -94,7 +93,6 @@ export async function POST(req: NextRequest) {
     }
 
     // New account: registration API re-checks this OTP and consumes it after creating the account.
-    clearFails(key)
     return mobileJson({
       ok: true, verified: true, flow: 'signup',
       expiresInSec: Math.max(0, Math.floor((new Date(data.expires_at).getTime() - Date.now()) / 1000)),
