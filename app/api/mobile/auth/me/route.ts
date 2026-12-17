@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 
     const table = identity.role === 'driver' ? 'drivers' : 'passengers'
     const columns = identity.role === 'driver'
-      ? 'id,list_no,first_name,last_name,country_code,phone,status,blocked_until,balance'
+      ? 'id,list_no,first_name,last_name,country_code,phone,status,blocked_until,balance,rating,rating_count'
       : 'id,list_no,first_name,last_name,country_code,phone,status,blocked_until'
     const { data: user, error } = await adminDb().from(table)
       .select(columns).eq('id', identity.sub).maybeSingle()
@@ -53,6 +53,8 @@ export async function GET(req: NextRequest) {
         countryCode: user.country_code,
         phone: user.phone,
         balance: identity.role === 'driver' ? Number((user as any).balance || 0) : undefined,
+        rating: identity.role === 'driver' ? Number((user as any).rating || 0) : undefined,
+        ratingCount: identity.role === 'driver' ? Number((user as any).rating_count || 0) : undefined,
       },
     })
   } catch (error) {
