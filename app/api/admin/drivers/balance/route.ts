@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
   try {
     const s = await getSession(req)
     if (!s) return fail('Login nahi hai', 401)
+    if (s.r !== 'root') return fail('Sirf main admin driver balance change kar sakta hai', 403)
     const b = await req.json().catch(() => ({}))
 
     const driverId = typeof b.driverId === 'string' ? b.driverId : ''
