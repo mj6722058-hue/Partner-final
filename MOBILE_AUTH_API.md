@@ -215,3 +215,20 @@ This section supersedes older checkpoint notes above where they conflict with th
 - Manual driver balance ledger entries and direct balance edits are restricted to the main Admin session. Reading a driver's balance/history remains available to authenticated Admin accounts.
 - Changing the platform commission percentage is restricted to the main Admin session.
 
+
+
+## Production SMS OTP provider (SendPK)
+
+The production `POST /api/mobile/auth/otp` route now supports SendPK's fixed/approved OTP SMS template API. It sends from the server only; the API key and OTP are never returned to the app. Development and Vercel Preview retain the clearly marked test-code behavior; Vercel Production never returns `devCode`.
+
+Configure these three server-only environment variables in Vercel for the Production environment (and Preview only if real delivery is intentionally wanted):
+
+- `SENDPK_API_KEY`: API key from SendPK Profile → API Key.
+- `SENDPK_SENDER`: the approved sender ID; for the short-code OTP route SendPK documents the shared sender `8584`.
+- `SENDPK_OTP_TEMPLATE_ID`: ID of an approved Fixed-SMS/OTP template whose only variable is `#otp#`.
+
+Suggested fixed template text: `Your Fair Deals verification code is #otp#. It expires in 5 minutes. Do not share this code.` Submit it for approval in SendPK's Fixed-SMS Templates area. The provider account may require identity/business verification and prepaid SMS credit; free account registration or testing credits do not guarantee unlimited free production SMS.
+
+The server posts to `https://sendpk.com/api/sms.php` and accepts only a successful `OK` response. If provider configuration is missing, the send fails, or the provider times out, the API fails closed and removes the unsent OTP row. The code remains HMAC-hashed in the database, expires after five minutes, and is never included in a production API response. The existing persistent database rate limiter is also required; the production database was checked and `consume_mobile_rate_limit(text,integer,integer)` is present.
+
+Provider docs: https://sendsms.pk/api.php
